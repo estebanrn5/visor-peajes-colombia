@@ -53,7 +53,7 @@ Y entra a http://localhost:8000. La API de datos.gov.co responde con CORS abiert
 
 ## Contacto
 
-E. Rodríguez
+Esteban Rodríguez
 
 - LinkedIn: [erodriguezicg](https://www.linkedin.com/in/erodriguezicg/)
 - Correo: erodriguez.icg@gmail.com
