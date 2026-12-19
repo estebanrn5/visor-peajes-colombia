@@ -1,0 +1,3048 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Peajes de Colombia · Visor geográfico</title>
+<meta name="description" content="Visor geográfico de los peajes de la Red Vial Nacional de Colombia: tarifas por categoría, ubicación, contacto y ficha técnica. Datos abiertos de INVIAS.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='%23fbbf24'/%3E%3Ccircle cx='12' cy='12' r='4' fill='%230b1524'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<style>
+:root{
+  --bg:#070d17;
+  --sidebar:#0a1422;
+  --panel:#0d1a2c;
+  --panel-2:#111f34;
+  --line:rgba(148,163,184,.14);
+  --line-2:rgba(148,163,184,.24);
+  --text:#e7eef9;
+  --muted:#8ba0ba;
+  --muted-2:#64798f;
+  --accent:#fbbf24;
+  --accent-2:#f59e0b;
+  --cyan:#22d3ee;
+  --green:#34d399;
+  --radius:12px;
+  --shadow:0 24px 70px rgba(0,0,0,.55);
+  --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --display:'Space Grotesk','Inter',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font);
+  font-size:14px;
+  line-height:1.4;
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit}
+a{color:#fcd34d}
+::selection{background:rgba(251,191,36,.28);color:#fff}
+
+/* ---------- Layout ---------- */
+#app{
+  display:grid;
+  grid-template-columns:394px 1fr;
+  height:100vh;
+  height:100dvh;
+}
+.sidebar{
+  position:relative;
+  z-index:30;
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  border-right:1px solid var(--line);
+  background:
+    radial-gradient(120% 32% at 8% 0%,rgba(251,191,36,.075),transparent 62%),
+    linear-gradient(180deg,#0b1626 0%,#080f1b 100%);
+}
+.map-shell{position:relative;min-width:0;overflow:hidden}
+#map{position:absolute;inset:0;background:#08111f;z-index:0}
+#map:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
+/* ---------- Sidebar header ---------- */
+.brand{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:18px 18px 10px;
+}
+.logo{
+  width:42px;height:42px;flex:none;
+  border-radius:13px;
+  display:grid;place-items:center;
+  color:#1d1303;
+  background:linear-gradient(135deg,#fde68a 0%,#fbbf24 42%,#f97316 100%);
+  box-shadow:0 10px 26px rgba(249,115,22,.28),inset 0 1px 0 rgba(255,255,255,.5);
+}
+.brand h1{
+  margin:0;
+  font-family:var(--display);
+  font-size:19px;
+  font-weight:700;
+  letter-spacing:-.35px;
+  line-height:1.15;
+}
+.brand p{
+  margin:3px 0 0;
+  font-size:11.5px;
+  color:var(--muted);
+}
+.source{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  margin:0 18px 12px;
+  padding:5px 9px;
+  align-self:flex-start;
+  border:1px solid var(--line);
+  border-radius:99px;
+  background:rgba(148,163,184,.05);
+  color:var(--muted);
+  font-size:10.5px;
+  font-weight:500;
+  text-decoration:none;
+  transition:border-color .2s,color .2s;
+}
+.source:hover{border-color:rgba(251,191,36,.4);color:#dbe5f2}
+.source .pulse{
+  width:6px;height:6px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 0 3px rgba(52,211,153,.16);
+  animation:pulse 2.4s ease-in-out infinite;
+}
+@keyframes pulse{
+  0%,100%{box-shadow:0 0 0 3px rgba(52,211,153,.14)}
+  50%{box-shadow:0 0 0 5px rgba(52,211,153,.05)}
+}
+
+/* ---------- Stats ---------- */
+.stats{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+  padding:2px 18px 14px;
+}
+.stat{
+  min-width:0;
+  padding:9px 10px 8px;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:rgba(148,163,184,.045);
+}
+.stat b{
+  display:block;
+  font-family:var(--display);
+  font-size:15.5px;
+  font-weight:600;
+  letter-spacing:-.2px;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.stat span{
+  display:block;
+  margin-top:2px;
+  font-size:9.5px;
+  font-weight:600;
+  letter-spacing:.07em;
+  text-transform:uppercase;
+  color:var(--muted-2);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+/* ---------- Filters ---------- */
+.filters{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  padding:0 18px 13px;
+  border-bottom:1px solid var(--line);
+}
+.search{position:relative}
+.search svg{
+  position:absolute;
+  left:12px;top:50%;
+  transform:translateY(-50%);
+  color:var(--muted);
+  pointer-events:none;
+}
+.search input{
+  width:100%;
+  padding:11px 40px 11px 37px;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:rgba(148,163,184,.07);
+  color:var(--text);
+  font:inherit;
+  font-size:13px;
+  outline:none;
+  transition:border-color .18s,box-shadow .18s,background .18s;
+}
+.search input::placeholder{color:#6d8299}
+.search input:focus{
+  border-color:rgba(251,191,36,.55);
+  background:rgba(148,163,184,.1);
+  box-shadow:0 0 0 3px rgba(251,191,36,.11);
+}
+.search kbd{
+  position:absolute;
+  right:10px;top:50%;
+  transform:translateY(-50%);
+  display:grid;place-items:center;
+  width:20px;height:20px;
+  border:1px solid var(--line-2);
+  border-radius:5px;
+  color:var(--muted-2);
+  font-size:10px;
+  font-family:var(--font);
+  background:rgba(7,13,23,.35);
+}
+.search-suggest{
+  position:absolute;
+  top:calc(100% + 6px);
+  left:0;right:0;
+  z-index:80;
+  max-height:290px;
+  overflow:auto;
+  padding:5px;
+  border:1px solid var(--line-2);
+  border-radius:12px;
+  background:#0c1929;
+  box-shadow:0 22px 50px rgba(0,0,0,.6);
+}
+.search-suggest[hidden]{display:none}
+.sug{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  width:100%;
+  padding:7px 8px;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  color:var(--text);
+  text-align:left;
+  cursor:pointer;
+}
+.sug:hover,.sug.on{background:rgba(251,191,36,.11)}
+.sug .dot{
+  width:8px;height:8px;
+  flex:none;
+  border-radius:50%;
+  background:currentColor;
+  box-shadow:0 0 7px currentColor;
+}
+.sug-main{min-width:0;flex:1}
+.sug-name{
+  display:block;
+  font-size:12px;
+  font-weight:600;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.sug-meta{
+  display:block;
+  margin-top:1px;
+  color:var(--muted-2);
+  font-size:10px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.sug-price{
+  flex:none;
+  color:#fde68a;
+  font-size:10.5px;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+}
+.search-suggest .sug-empty{
+  padding:9px 10px;
+  color:var(--muted-2);
+  font-size:11px;
+}
+.chips{
+  display:flex;
+  gap:4px;
+  padding:4px;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:rgba(148,163,184,.055);
+}
+.chip{
+  flex:1 1 0;
+  min-width:0;
+  padding:7px 3px;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  color:var(--muted);
+  font-size:11px;
+  font-weight:600;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  transition:background .18s,color .18s,box-shadow .18s;
+}
+.chip:hover{color:#dbe5f2;background:rgba(148,163,184,.08)}
+.chip.on{
+  background:linear-gradient(135deg,#fbbf24,#f59e0b);
+  color:#1d1303;
+  box-shadow:0 4px 14px rgba(251,191,36,.2);
+}
+.chip small{font-size:9.5px;font-weight:700;opacity:.62}
+.chip.on small{opacity:.72}
+.field label,.range-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  font-size:10px;
+  font-weight:600;
+  letter-spacing:.075em;
+  text-transform:uppercase;
+  color:var(--muted-2);
+  margin-bottom:5px;
+}
+select{
+  width:100%;
+  appearance:none;
+  padding:9px 32px 9px 11px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background-color:rgba(148,163,184,.07);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238ba0ba' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:right 10px center;
+  color:var(--text);
+  font:inherit;
+  font-size:12.5px;
+  cursor:pointer;
+  outline:none;
+  transition:border-color .18s;
+}
+select:hover{border-color:var(--line-2)}
+select:focus{border-color:rgba(251,191,36,.55);box-shadow:0 0 0 3px rgba(251,191,36,.11)}
+select option{background:#0d1a2c;color:#e7eef9}
+.range-head strong{
+  color:#fde68a;
+  font-variant-numeric:tabular-nums;
+  font-weight:600;
+  letter-spacing:0;
+  text-transform:none;
+  font-size:11.5px;
+}
+/* Doble deslizador (tarifa mín. – máx.) */
+.dual-range{
+  position:relative;
+  height:22px;
+  margin:6px 0 2px;
+}
+.dual-track{
+  position:absolute;
+  top:50%;left:0;right:0;
+  height:4px;
+  transform:translateY(-50%);
+  border-radius:99px;
+  background:rgba(148,163,184,.18);
+  pointer-events:none;
+}
+.dual-fill{
+  position:absolute;
+  top:0;bottom:0;
+  border-radius:99px;
+  background:linear-gradient(90deg,#fbbf24,#f59e0b);
+  left:0;right:0;
+}
+.dual-range input[type=range]{
+  position:absolute;
+  top:50%;left:0;
+  width:100%;
+  height:22px;
+  margin:0;
+  transform:translateY(-50%);
+  appearance:none;
+  background:transparent;
+  outline:none;
+  pointer-events:none;
+}
+.dual-range input[type=range]::-webkit-slider-runnable-track{
+  appearance:none;
+  height:4px;
+  background:transparent;
+  border:0;
+}
+.dual-range input[type=range]::-webkit-slider-thumb{
+  appearance:none;
+  width:16px;height:16px;
+  margin-top:-6px;
+  border-radius:50%;
+  background:#fbbf24;
+  border:3px solid #0c1828;
+  box-shadow:0 0 0 1px rgba(251,191,36,.55),0 2px 8px rgba(0,0,0,.5);
+  cursor:grab;
+  pointer-events:auto;
+}
+.dual-range input[type=range]::-moz-range-track{
+  height:4px;
+  background:transparent;
+  border:0;
+}
+.dual-range input[type=range]::-moz-range-thumb{
+  width:10px;height:10px;
+  border-radius:50%;
+  background:#fbbf24;
+  border:3px solid #0c1828;
+  box-shadow:0 0 0 1px rgba(251,191,36,.55);
+  cursor:grab;
+  pointer-events:auto;
+}
+.range-bounds{
+  display:flex;
+  justify-content:space-between;
+  margin-top:2px;
+  color:var(--muted-2);
+  font-size:10px;
+  font-variant-numeric:tabular-nums;
+}
+.range-bounds b{color:#9fb3c8;font-weight:600}
+/* ---------- Results list ---------- */
+.list-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:12px 18px 7px;
+}
+.list-title{
+  font-size:11.5px;
+  color:var(--muted);
+  letter-spacing:.01em;
+}
+.list-title b{color:var(--text);font-weight:600}
+.clear-btn{
+  padding:5px 9px;
+  border:1px solid rgba(251,191,36,.28);
+  border-radius:7px;
+  background:rgba(251,191,36,.08);
+  color:#fde68a;
+  font-size:10.5px;
+  font-weight:600;
+  cursor:pointer;
+  transition:background .18s;
+}
+.clear-btn:hover{background:rgba(251,191,36,.16)}
+.clear-btn[hidden]{display:none}
+.list{
+  flex:1;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:0 10px 12px;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(148,163,184,.24) transparent;
+}
+.list::-webkit-scrollbar{width:8px}
+.list::-webkit-scrollbar-thumb{background:rgba(148,163,184,.22);border-radius:99px;border:2px solid transparent;background-clip:content-box}
+.list::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.36);background-clip:content-box;border:2px solid transparent}
+.card{
+  position:relative;
+  display:grid;
+  grid-template-columns:8px minmax(0,1fr) auto;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  padding:9px 10px;
+  border:1px solid transparent;
+  border-radius:10px;
+  background:transparent;
+  color:inherit;
+  text-align:left;
+  font:inherit;
+  cursor:pointer;
+  transition:background .15s,border-color .15s;
+}
+.card:hover{background:rgba(148,163,184,.065);border-color:var(--line)}
+.card.on{background:rgba(251,191,36,.075);border-color:rgba(251,191,36,.32)}
+.card .dot{
+  width:8px;height:8px;
+  border-radius:50%;
+  background:currentColor;
+  box-shadow:0 0 7px currentColor;
+}
+.card-main{min-width:0;display:block}
+.card-name{
+  display:block;
+  font-size:12.8px;
+  font-weight:600;
+  letter-spacing:-.05px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.card-meta{
+  display:block;
+  margin-top:2px;
+  font-size:10.3px;
+  color:var(--muted-2);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.card-price{
+  font-size:11.8px;
+  font-weight:600;
+  color:#fde68a;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+.card-price.off{font-size:9.5px;font-weight:500;color:var(--muted-2);text-transform:uppercase;letter-spacing:.04em}
+.card-price.alt{font-size:9.5px;font-weight:600;color:#9fb3c8;text-transform:uppercase;letter-spacing:.03em}
+.empty{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  padding:38px 20px;
+  text-align:center;
+  color:var(--muted);
+}
+.empty svg{opacity:.4}
+.empty p{margin:0;font-size:12.5px;line-height:1.5}
+.empty .btn{margin-top:2px}
+.skel{
+  height:46px;
+  margin:3px 4px;
+  border-radius:10px;
+  background:linear-gradient(90deg,rgba(148,163,184,.05) 0%,rgba(148,163,184,.12) 50%,rgba(148,163,184,.05) 100%);
+  background-size:200% 100%;
+  animation:shimmer 1.5s linear infinite;
+}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+.side-foot{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  padding:8px 18px 10px;
+  border-top:1px solid var(--line);
+  color:var(--muted-2);
+  font-size:9.8px;
+}
+.foot-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.credit{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 10px}
+.credit-name{color:#7f93ad}
+.credit-links{display:flex;align-items:center;gap:9px}
+.side-foot a{color:var(--muted);text-decoration:none;white-space:nowrap}
+.side-foot a:hover{color:#fde68a}
+.credit-links a{display:inline-flex;align-items:center;gap:3px}
+
+/* ---------- Map UI ---------- */
+.map-top{
+  position:absolute;
+  top:16px;left:16px;
+  z-index:800;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.map-pill{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:8px 13px 8px 11px;
+  border:1px solid var(--line);
+  border-radius:99px;
+  background:rgba(9,18,31,.82);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  color:var(--muted);
+  font-size:11.5px;
+  box-shadow:0 10px 30px rgba(0,0,0,.3);
+  white-space:nowrap;
+}
+.map-pill .dot{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--green);
+  box-shadow:0 0 0 4px rgba(52,211,153,.14);
+}
+.map-pill b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.map-tools{
+  position:absolute;
+  top:16px;right:16px;
+  z-index:800;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  transition:right .28s cubic-bezier(.22,1,.36,1);
+}
+body.detail-open .map-tools{right:426px}
+.tool{
+  width:38px;height:38px;
+  display:grid;place-items:center;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:rgba(9,18,31,.84);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  color:#cfdaea;
+  cursor:pointer;
+  box-shadow:0 8px 24px rgba(0,0,0,.28);
+  transition:background .16s,border-color .16s,color .16s;
+}
+.tool:hover{background:#16253d;border-color:rgba(251,191,36,.4);color:#fff}
+.tool:active{transform:translateY(1px)}
+.tool.busy{color:var(--accent);border-color:rgba(251,191,36,.5)}
+
+/* ---------- Mapas base ---------- */
+.basemap-panel{
+  position:absolute;
+  top:0;right:46px;
+  z-index:1;
+  width:244px;
+  max-height:calc(100vh - 32px);
+  overflow:auto;
+  padding:9px;
+  border:1px solid var(--line-2);
+  border-radius:13px;
+  background:rgba(9,18,31,.94);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  box-shadow:0 18px 46px rgba(0,0,0,.5);
+}
+.basemap-panel[hidden]{display:none}
+.basemap-title{
+  padding:2px 4px 7px;
+  color:var(--muted-2);
+  font-size:9.5px;
+  font-weight:700;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+.basemap-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.basemap-opt{
+  position:relative;
+  display:block;
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:transparent;
+  color:var(--muted);
+  font-family:inherit;
+  font-size:10.5px;
+  font-weight:600;
+  text-align:center;
+  cursor:pointer;
+  overflow:hidden;
+  transition:border-color .16s,color .16s,box-shadow .16s;
+}
+.basemap-opt:hover{border-color:rgba(251,191,36,.45);color:#e7eef9}
+.basemap-opt.on{
+  border-color:rgba(251,191,36,.7);
+  color:#fde68a;
+  box-shadow:0 0 0 2px rgba(251,191,36,.16);
+}
+.basemap-opt i{
+  display:block;
+  height:44px;
+  margin:0 0 5px;
+  background-size:cover;
+  background-position:center;
+  border-bottom:1px solid var(--line);
+}
+.basemap-opt .bm-dark{background:
+  radial-gradient(60% 55% at 30% 70%,#2c3540 0%,#232a33 55%,#171d25 100%),
+  linear-gradient(140deg,#1b222b,#0f141a)}
+.basemap-opt .bm-light{background:
+  radial-gradient(55% 50% at 32% 68%,#f8fafc 0%,#eef2f6 58%,#dfe6ee 100%),
+  linear-gradient(140deg,#f1f5f9,#dbe3ec)}
+.basemap-opt .bm-sat{background:
+  radial-gradient(55% 48% at 68% 30%,#2f6b3e 0%,#28543a 42%,#2d5364 78%,#1d3546 100%),
+  linear-gradient(140deg,#356b45,#1e3f52)}
+.basemap-opt .bm-topo{background:
+  radial-gradient(58% 52% at 40% 46%,#7ca06a 0%,#93ac78 45%,#d8d3b0 100%),
+  linear-gradient(140deg,#8ea87c,#c9c49f)}
+.basemap-opt .lbl{display:block;padding:0 2px 6px}
+.basemap-opt[aria-pressed=true] .lbl::after{content:' ✓';color:#fbbf24}
+
+.basemap-opacity{
+  margin-top:10px;
+  padding-top:9px;
+  border-top:1px solid var(--line);
+}
+.basemap-opacity .range-head span{letter-spacing:.075em}
+.basemap-opacity .range-head strong{color:#fde68a}
+input.bm-range{
+  --p:100%;
+  width:100%;
+  height:4px;
+  margin:5px 0 3px;
+  appearance:none;
+  border-radius:99px;
+  background:linear-gradient(90deg,#fbbf24 0%,#f59e0b var(--p),rgba(148,163,184,.18) var(--p),rgba(148,163,184,.18) 100%);
+  outline:none;
+  cursor:pointer;
+}
+input.bm-range::-webkit-slider-thumb{
+  appearance:none;
+  width:15px;height:15px;
+  border-radius:50%;
+  background:#fbbf24;
+  border:3px solid #0c1828;
+  box-shadow:0 0 0 1px rgba(251,191,36,.55),0 2px 8px rgba(0,0,0,.5);
+  cursor:grab;
+}
+input.bm-range::-moz-range-thumb{
+  width:9px;height:9px;
+  border-radius:50%;
+  background:#fbbf24;
+  border:3px solid #0c1828;
+  box-shadow:0 0 0 1px rgba(251,191,36,.55);
+  cursor:grab;
+}
+.layers{
+  margin-top:10px;
+  padding-top:9px;
+  border-top:1px solid var(--line);
+}
+.layers .basemap-title{padding-bottom:4px}
+.layer-row{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:5px 3px;
+  border-radius:7px;
+  color:#c7d3e3;
+  font-size:11px;
+  cursor:pointer;
+  user-select:none;
+}
+.layer-row:hover{background:rgba(148,163,184,.07)}
+.layer-row input{
+  appearance:none;
+  width:15px;height:15px;
+  flex:none;
+  margin:0;
+  display:grid;
+  place-items:center;
+  border:1px solid var(--line-2);
+  border-radius:4px;
+  background:rgba(148,163,184,.08);
+  cursor:pointer;
+  transition:background .15s,border-color .15s;
+}
+.layer-row input::after{
+  content:'';
+  width:7px;height:4px;
+  border-left:2px solid #1d1303;
+  border-bottom:2px solid #1d1303;
+  transform:rotate(-45deg) translateY(-1px) scale(0);
+  transition:transform .12s;
+}
+.layer-row input:checked{background:#fbbf24;border-color:#fbbf24}
+.layer-row input:checked::after{transform:rotate(-45deg) translateY(-1px) scale(1)}
+.layer-row input:focus-visible{outline:2px solid rgba(251,191,36,.55);outline-offset:1px}
+.layer-row input:disabled{opacity:.4;cursor:not-allowed}
+.layer-row:has(input:disabled){color:var(--muted-2);cursor:not-allowed}
+.layer-row .count{
+  margin-left:auto;
+  color:#7f93ad;
+  font-size:10px;
+  font-variant-numeric:tabular-nums;
+}
+.icon-btn{
+  width:32px;height:32px;
+  flex:none;
+  display:grid;place-items:center;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:rgba(148,163,184,.06);
+  color:var(--muted);
+  cursor:pointer;
+  transition:background .16s,color .16s;
+}
+.icon-btn:hover{background:rgba(148,163,184,.13);color:#fff}
+.mobile-only{display:none!important}
+
+/* ---------- Legend ---------- */
+.legend{
+  position:absolute;
+  left:16px;bottom:18px;
+  z-index:800;
+  width:218px;
+  padding:9px;
+  border:1px solid var(--line);
+  border-radius:13px;
+  background:rgba(9,18,31,.86);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  box-shadow:0 16px 40px rgba(0,0,0,.38);
+  transition:opacity .2s;
+}
+.legend-tabs{
+  display:flex;
+  gap:2px;
+  padding:3px;
+  margin-bottom:7px;
+  border-radius:8px;
+  background:rgba(148,163,184,.08);
+}
+.legend-tabs button{
+  flex:1;
+  padding:5px 4px;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:var(--muted);
+  font-size:10px;
+  font-weight:600;
+  cursor:pointer;
+  transition:background .16s,color .16s;
+}
+.legend-tabs button:hover{color:#dbe5f2}
+.legend-tabs button.on{background:rgba(251,191,36,.14);color:#fde68a}
+.legend-row{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  padding:2.5px 3px;
+  color:#c7d3e3;
+  font-size:10.5px;
+  line-height:1.3;
+}
+.legend-row i{
+  width:7px;height:7px;
+  flex:none;
+  border-radius:50%;
+  background:currentColor;
+  box-shadow:0 0 6px currentColor;
+}
+.legend-row span{
+  margin-left:auto;
+  color:#7f93ad;
+  font-variant-numeric:tabular-nums;
+  font-size:10px;
+}
+.legend-foot{
+  margin-top:6px;
+  padding-top:6px;
+  border-top:1px solid var(--line);
+  color:var(--muted-2);
+  font-size:9px;
+  line-height:1.35;
+}
+
+/* ---------- Detail panel ---------- */
+.detail{
+  position:absolute;
+  top:16px;right:16px;bottom:16px;
+  z-index:1000;
+  width:394px;
+  max-width:calc(100% - 32px);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  border:1px solid rgba(148,163,184,.2);
+  border-radius:18px;
+  background:
+    radial-gradient(110% 22% at 100% 0%,rgba(251,191,36,.06),transparent 60%),
+    #0b1727;
+  box-shadow:var(--shadow);
+  opacity:0;
+  transform:translateX(26px);
+  pointer-events:none;
+  transition:opacity .26s,transform .3s cubic-bezier(.22,1,.36,1);
+}
+.detail.open{opacity:1;transform:none;pointer-events:auto}
+#detailBody{display:flex;flex-direction:column;flex:1;min-height:0}
+.detail-head{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  padding:17px 16px 15px 18px;
+  border-bottom:1px solid var(--line);
+}
+.detail-head h2{
+  margin:7px 0 3px;
+  font-family:var(--display);
+  font-size:20px;
+  font-weight:700;
+  letter-spacing:-.4px;
+  line-height:1.18;
+  overflow-wrap:anywhere;
+}
+.detail-head .sub{
+  margin:0;
+  font-size:11.8px;
+  color:var(--muted);
+  line-height:1.45;
+}
+.badge{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:3px 7px;
+  border:1px solid currentColor;
+  border-radius:99px;
+  background:rgba(148,163,184,.06);
+  font-size:9px;
+  font-weight:700;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+}
+.badge .bdot{width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:0 0 5px currentColor}
+.detail-scroll{
+  flex:1;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:0 18px 20px;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(148,163,184,.24) transparent;
+}
+.detail-scroll::-webkit-scrollbar{width:8px}
+.detail-scroll::-webkit-scrollbar-thumb{background:rgba(148,163,184,.22);border-radius:99px;border:2px solid transparent;background-clip:content-box}
+.hero{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-top:16px;
+  padding:13px 14px;
+  border:1px solid rgba(251,191,36,.24);
+  border-radius:13px;
+  background:linear-gradient(135deg,rgba(251,191,36,.155),rgba(249,115,22,.045));
+}
+.hero .k{
+  font-size:9.5px;
+  font-weight:700;
+  letter-spacing:.09em;
+  text-transform:uppercase;
+  color:#fcd34d;
+}
+.hero .v{
+  margin-top:2px;
+  font-family:var(--display);
+  font-size:29px;
+  font-weight:700;
+  letter-spacing:-1.2px;
+  line-height:1.08;
+  font-variant-numeric:tabular-nums;
+}
+.hero .note{font-size:10px;color:var(--muted);margin-top:2px}
+.hero-ico{flex:none;color:rgba(253,230,138,.55)}
+.hero.off{border-color:var(--line);background:rgba(148,163,184,.05)}
+.hero.off .k{color:var(--muted)}
+.hero.off .v{font-size:21px;letter-spacing:-.5px;color:#c3cfdf}
+.hero.off .hero-ico{color:rgba(148,163,184,.4)}
+.sec{margin-top:18px}
+.sec h3{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin:0 0 8px;
+  font-size:9.8px;
+  font-weight:700;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--muted-2);
+}
+.sec h3::after{content:"";flex:1;height:1px;background:var(--line)}
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cat{
+  padding:7px 8px;
+  border:1px solid rgba(148,163,184,.1);
+  border-radius:8px;
+  background:rgba(148,163,184,.05);
+  min-width:0;
+}
+.cat em{
+  display:block;
+  font-style:normal;
+  font-size:9px;
+  font-weight:600;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  color:var(--muted-2);
+}
+.cat b{
+  display:block;
+  margin-top:2px;
+  font-size:12.3px;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.cat.off{opacity:.5}
+.cat.off b{color:var(--muted-2)}
+.chips-spec{display:flex;flex-wrap:wrap;gap:5px}
+.spec{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 7px;
+  border:1px solid rgba(34,211,238,.2);
+  border-radius:7px;
+  background:rgba(34,211,238,.07);
+  color:#a5f3fc;
+  font-size:10px;
+  font-weight:600;
+}
+.spec b{color:#e0f2fe;font-size:10.5px;font-variant-numeric:tabular-nums}
+.meta{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px 12px;
+  margin:0;
+}
+.meta>div{min-width:0}
+.meta dt{
+  margin-bottom:2px;
+  font-size:9.3px;
+  font-weight:600;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  color:var(--muted-2);
+}
+.meta dd{
+  margin:0;
+  color:#dbe5f2;
+  font-size:11.7px;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+}
+.meta .wide{grid-column:1/-1}
+.meta dd.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.8px;letter-spacing:-.2px}
+.contact{display:flex;flex-direction:column;gap:2px}
+.contact a,.contact span{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:6px 7px;
+  border-radius:7px;
+  color:#dbe5f2;
+  font-size:12px;
+  text-decoration:none;
+}
+.contact a:hover{background:rgba(148,163,184,.08);color:#fff}
+.contact svg{color:var(--muted);flex:none}
+.contact small{margin-left:auto;color:var(--muted-2);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:16px}
+.btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  padding:10px 12px;
+  border:1px solid transparent;
+  border-radius:10px;
+  font:inherit;
+  font-size:11.8px;
+  font-weight:600;
+  text-decoration:none;
+  cursor:pointer;
+  transition:filter .16s,background .16s,border-color .16s;
+}
+.btn.primary{
+  background:linear-gradient(135deg,#fbbf24,#f59e0b);
+  color:#1d1303;
+  box-shadow:0 6px 20px rgba(251,191,36,.18);
+}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.ghost{
+  border-color:var(--line);
+  background:rgba(148,163,184,.06);
+  color:#dbe5f2;
+}
+.btn.ghost:hover{background:rgba(148,163,184,.12)}
+.btn.wide{grid-column:1/-1}
+.btn.off{opacity:.45;pointer-events:none}
+.near{display:flex;flex-direction:column;gap:1px}
+.near button{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  justify-content:space-between;
+  padding:7px 7px;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:#dbe5f2;
+  font:inherit;
+  font-size:11.8px;
+  text-align:left;
+  cursor:pointer;
+}
+.near button:hover{background:rgba(148,163,184,.08)}
+.near button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.near button small{color:var(--muted-2);font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{
+  margin:18px 0 0;
+  padding-top:11px;
+  border-top:1px solid var(--line);
+  color:var(--muted-2);
+  font-size:9.5px;
+  line-height:1.5;
+}
+.note a{color:var(--muted);text-decoration:none}
+.note a:hover{color:#fde68a}
+
+/* ---------- Loading / error / toast ---------- */
+.map-overlay{
+  position:absolute;
+  inset:0;
+  z-index:950;
+  display:grid;
+  place-items:center;
+  padding:20px;
+  background:rgba(6,12,21,.72);
+  backdrop-filter:blur(4px);
+  -webkit-backdrop-filter:blur(4px);
+  transition:opacity .3s;
+}
+.map-overlay.hide{opacity:0;pointer-events:none}
+.loader-card{
+  width:min(290px,100%);
+  padding:24px 24px 22px;
+  border:1px solid var(--line);
+  border-radius:16px;
+  background:#0d1a2c;
+  text-align:center;
+  box-shadow:var(--shadow);
+}
+.loader-card strong{display:block;font-size:14px;font-weight:600}
+.loader-card span{display:block;margin-top:3px;font-size:11.5px;color:var(--muted)}
+.loader-card .hint{margin:10px 0 0;font-size:10.5px;color:var(--muted-2);word-break:break-word}
+.loader-card .btn{margin-top:14px}
+.loader-card.error .err-ico{color:#f87171;margin-bottom:8px}
+.spinner{
+  width:34px;height:34px;
+  margin:0 auto 13px;
+  border:3px solid rgba(251,191,36,.18);
+  border-top-color:var(--accent);
+  border-radius:50%;
+  animation:spin .9s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{
+  position:fixed;
+  left:50%;bottom:26px;
+  z-index:3000;
+  max-width:min(90vw,420px);
+  padding:10px 16px;
+  border:1px solid rgba(251,191,36,.34);
+  border-radius:99px;
+  background:#101d31;
+  color:#f1f5f9;
+  font-size:12px;
+  text-align:center;
+  box-shadow:0 18px 44px rgba(0,0,0,.55);
+  opacity:0;
+  transform:translate(-50%,16px);
+  pointer-events:none;
+  transition:opacity .24s,transform .24s;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.backdrop{
+  position:fixed;
+  inset:0;
+  z-index:1900;
+  background:rgba(3,7,13,.6);
+  backdrop-filter:blur(2px);
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .25s;
+}
+
+/* ---------- Leaflet overrides ---------- */
+.leaflet-container{background:#08111f;font-family:var(--font);font-size:11px}
+.leaflet-control-attribution{
+  background:rgba(8,17,31,.78)!important;
+  color:#7388a1!important;
+  padding:2px 7px!important;
+  font-size:9.5px!important;
+  backdrop-filter:blur(8px);
+}
+.leaflet-control-attribution a{color:#94a3b8!important}
+.leaflet-control-scale-line{
+  border-color:rgba(148,163,184,.4)!important;
+  border-top:none!important;
+  background:rgba(8,17,31,.7)!important;
+  color:#94a3b8!important;
+  font-size:9.5px!important;
+  text-shadow:none!important;
+  backdrop-filter:blur(8px);
+}
+.leaflet-tooltip.peaje-tip{
+  padding:7px 10px;
+  border:1px solid rgba(251,191,36,.35);
+  border-radius:9px;
+  background:rgba(10,20,34,.96);
+  color:var(--text);
+  box-shadow:0 12px 28px rgba(0,0,0,.5);
+  font-size:11px;
+  line-height:1.35;
+}
+.leaflet-tooltip.peaje-tip::before{display:none}
+.leaflet-tooltip.peaje-tip .tip-name{font-weight:600;font-size:11.5px}
+.leaflet-tooltip.peaje-tip .tip-sub{margin-top:2px;color:var(--muted);font-size:10px}
+.peaje-pin{background:transparent;border:0}
+.peaje-pin svg{
+  display:block;
+  transform-origin:50% 100%;
+  transition:transform .18s ease;
+  filter:drop-shadow(0 4px 6px rgba(0,0,0,.5));
+}
+.peaje-pin:hover svg,.peaje-pin.is-hover svg{transform:translateY(-2px) scale(1.12)}
+.peaje-pin.is-active svg{
+  transform:translateY(-3px) scale(1.3);
+  filter:drop-shadow(0 0 8px rgba(251,191,36,.9)) drop-shadow(0 6px 12px rgba(0,0,0,.55));
+}
+.peaje-cluster{background:transparent;border:0}
+.peaje-cluster .cl{
+  width:var(--s);height:var(--s);
+  display:grid;place-items:center;
+  border:1px solid rgba(251,191,36,.55);
+  border-radius:50%;
+  background:radial-gradient(circle at 32% 28%,rgba(251,191,36,.4),rgba(13,26,44,.97) 68%);
+  box-shadow:0 0 0 6px rgba(251,191,36,.07),0 10px 24px rgba(0,0,0,.45);
+  color:#fde68a;
+  font-family:var(--display);
+  font-size:12px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  transition:transform .16s;
+}
+.peaje-cluster:hover .cl{transform:scale(1.08)}
+
+/* ---------- Responsive ---------- */
+@media (max-width:1100px){
+  #app{grid-template-columns:360px 1fr}
+  .brand h1{font-size:18px}
+}
+@media (max-width:900px){
+  #app{grid-template-columns:1fr}
+  .legend-foot{display:none}
+  .sidebar{
+    position:fixed;
+    inset:0 auto 0 0;
+    width:min(365px,89vw);
+    z-index:2000;
+    transform:translateX(-103%);
+    transition:transform .3s cubic-bezier(.22,1,.36,1);
+    box-shadow:24px 0 70px rgba(0,0,0,.55);
+    will-change:transform;
+  }
+  body.drawer .sidebar{transform:none}
+  body.drawer .backdrop{opacity:1;pointer-events:auto}
+  .mobile-only{display:grid!important}
+  .map-top{top:12px;left:12px}
+  .map-tools{top:12px;right:12px}
+  body.detail-open .map-tools{right:12px}
+  .detail{
+    top:auto;
+    left:10px;right:10px;bottom:10px;
+    width:auto;
+    max-width:none;
+    max-height:74vh;
+    max-height:74dvh;
+    border-radius:18px 18px 16px 16px;
+    transform:translateY(30px);
+  }
+  .detail.open{transform:none}
+  .detail-head{padding:15px 15px 13px 16px}
+  .detail-head h2{font-size:18.5px}
+  .detail-scroll{padding:0 15px 18px}
+  .hero{margin-top:14px}
+  .legend{left:10px;bottom:12px;width:196px;padding:8px}
+  .legend-row{font-size:10px}
+  .map-pill{font-size:10.5px;padding:7px 11px}
+  .toast{bottom:22px}
+}
+@media (max-width:420px){
+  .stats{gap:6px;padding-left:14px;padding-right:14px}
+  .stat{padding:8px 8px 7px}
+  .stat b{font-size:14px}
+  .brand{padding-left:14px;padding-right:14px}
+  .source{margin-left:14px}
+  .filters{padding-left:14px;padding-right:14px}
+  .list-head{padding-left:14px;padding-right:14px}
+  .side-foot{padding-left:14px;padding-right:14px}
+  .legend{width:184px}
+  .cats{grid-template-columns:repeat(2,1fr)}
+  .meta{grid-template-columns:1fr}
+  .meta .wide{grid-column:auto}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside class="sidebar" id="sidebar" aria-label="Panel de peajes">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 21V9.5L12 5l7.5 4.5V21"/><path d="M2.5 21h19"/><path d="M8.5 21v-5.5h7V21"/><path d="M8.5 10.5h7"/></svg>
+      </div>
+      <div style="min-width:0">
+        <h1>Peajes de Colombia</h1>
+        <p>Visor de la Red Vial Nacional</p>
+      </div>
+      <button id="drawerClose" class="icon-btn mobile-only" aria-label="Cerrar panel" style="margin-left:auto">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+
+    <a class="source" href="https://www.datos.gov.co/Transporte/Peajes/68qj-5xux" target="_blank" rel="noopener">
+      <span class="pulse" aria-hidden="true"></span> Datos Abiertos Colombia · INVIAS
+    </a>
+
+    <div class="stats" aria-label="Resumen">
+      <div class="stat"><b id="statTotal">—</b><span>Peajes</span></div>
+      <div class="stat"><b id="statAvg">—</b><span>Tarifa media I</span></div>
+      <div class="stat"><b id="statTerr">—</b><span>Territoriales</span></div>
+    </div>
+
+    <div class="filters">
+      <div class="search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+        <input id="searchInput" type="search" placeholder="Buscar peaje por nombre…" autocomplete="off" spellcheck="false" aria-label="Buscar peaje por nombre" aria-autocomplete="list" aria-controls="searchSuggest">
+        <kbd>/</kbd>
+        <div class="search-suggest" id="searchSuggest" role="listbox" aria-label="Sugerencias de peajes" hidden></div>
+      </div>
+
+      <div class="chips" id="adminChips" role="group" aria-label="Filtrar por administrador">
+        <button class="chip on" data-admin="all">Todos <small id="cntAll">0</small></button>
+        <button class="chip" data-admin="INVIAS">INVIAS <small id="cntInvias">0</small></button>
+        <button class="chip" data-admin="ANI">ANI <small id="cntAni">0</small></button>
+        <button class="chip" data-admin="otros">Otros <small id="cntOtros">0</small></button>
+      </div>
+
+      <div class="field">
+        <label for="terrSelect">Territorial</label>
+        <select id="terrSelect">
+          <option value="all">Todas las territoriales</option>
+        </select>
+      </div>
+
+      <div>
+        <div class="range-head"><span>Tarifa · Cat. I</span><strong id="priceVal">—</strong></div>
+        <div class="dual-range" id="priceDual">
+          <div class="dual-track" aria-hidden="true"><div class="dual-fill" id="priceFill"></div></div>
+          <input id="priceMin" type="range" min="0" max="30000" step="500" value="0" aria-label="Tarifa mínima categoría I">
+          <input id="priceMax" type="range" min="0" max="30000" step="500" value="30000" aria-label="Tarifa máxima categoría I">
+        </div>
+        <div class="range-bounds"><b id="priceMinVal">$0</b><b id="priceMaxVal">$30.000</b></div>
+      </div>
+    </div>
+
+    <div class="list-head">
+      <div class="list-title"><b id="listCount">0</b> de <span id="listTotal">0</span> peajes</div>
+      <button id="clearBtn" class="clear-btn" hidden>Limpiar</button>
+    </div>
+
+    <div class="list" id="list">
+      <div class="skel"></div><div class="skel"></div><div class="skel"></div>
+      <div class="skel"></div><div class="skel"></div><div class="skel"></div>
+    </div>
+
+    <footer class="side-foot">
+      <div class="foot-row">
+        <span>Consultado: <time id="footerDate">—</time></span>
+        <a href="https://www.datos.gov.co/Transporte/Peajes/68qj-5xux" target="_blank" rel="noopener">Ver dataset ↗</a>
+      </div>
+      <div class="credit">
+        <span class="credit-name">Desarrollado por E. Rodríguez</span>
+        <span class="credit-links">
+          <a href="https://www.linkedin.com/in/erodriguezicg/" target="_blank" rel="noopener" title="LinkedIn de E. Rodríguez" aria-label="LinkedIn de E. Rodríguez">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM.2 8h4.6v14.8H.2V8zm7.4 0h4.4v2h.06c.61-1.16 2.1-2.38 4.32-2.38 4.62 0 5.47 3.04 5.47 7v8.18h-4.6v-7.25c0-1.73-.03-3.95-2.4-3.95-2.4 0-2.77 1.88-2.77 3.82v7.38H7.6V8z"/></svg>
+            LinkedIn
+          </a>
+          <a href="mailto:erodriguez.icg@gmail.com" title="Escribir a E. Rodríguez" aria-label="Enviar correo a E. Rodríguez">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 6 10-6"/></svg>
+            Correo
+          </a>
+        </span>
+      </div>
+    </footer>
+  </aside>
+
+  <main class="map-shell">
+    <div id="map" role="application" aria-label="Mapa de peajes de Colombia"></div>
+
+    <div class="map-top">
+      <button id="menuBtn" class="tool mobile-only" aria-label="Abrir panel de filtros" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="map-pill"><span class="dot" aria-hidden="true"></span><b id="visibleCount">0</b> peajes visibles</div>
+    </div>
+
+    <div class="map-tools" role="group" aria-label="Controles del mapa">
+      <button class="tool" id="zoomIn" title="Acercar" aria-label="Acercar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="tool" id="zoomOut" title="Alejar" aria-label="Alejar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>
+      </button>
+      <button class="tool" id="fitBtn" title="Ver todos los peajes" aria-label="Ver todos los peajes">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+      </button>
+      <button class="tool" id="locateBtn" title="Mi ubicación" aria-label="Centrar en mi ubicación">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2"/></svg>
+      </button>
+      <button class="tool" id="basemapBtn" title="Mapa base y capas" aria-label="Elegir mapa base y capas" aria-expanded="false" aria-controls="basemapPanel">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path d="m3 12.5 9 4.5 9-4.5"/><path d="m3 17 9 4.5 9-4.5"/></svg>
+      </button>
+      <div class="basemap-panel" id="basemapPanel" hidden>
+        <div class="basemap-title">Mapa base</div>
+        <div class="basemap-grid" id="basemapGrid"></div>
+        <div class="basemap-opacity">
+          <div class="range-head"><span>Opacidad del mapa</span><strong id="bmOpacityVal">100%</strong></div>
+          <input id="bmOpacity" class="bm-range" type="range" min="10" max="100" step="5" value="100" aria-label="Opacidad del mapa base">
+        </div>
+        <div class="layers">
+          <div class="basemap-title">Capas</div>
+          <label class="layer-row">
+            <input type="checkbox" id="layerPeajes" checked>
+            <span>Peajes</span>
+            <span class="count" id="layerPeajesCount">0</span>
+          </label>
+          <label class="layer-row">
+            <input type="checkbox" id="layerLabels" checked>
+            <span>Etiquetas del mapa</span>
+          </label>
+          <label class="layer-row">
+            <input type="checkbox" id="layerUser" disabled>
+            <span>Mi ubicación</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="legend" id="legend" aria-label="Leyenda del mapa">
+      <div class="legend-tabs">
+        <button data-mode="admin" class="on">Administrador</button>
+        <button data-mode="price">Tarifa</button>
+      </div>
+      <div id="legendBody"></div>
+      <div class="legend-foot">El tamaño del racimo agrupa peajes cercanos.</div>
+    </div>
+
+    <aside class="detail" id="detail" aria-hidden="true" aria-label="Detalle del peaje">
+      <div id="detailBody"></div>
+    </aside>
+
+    <div class="map-overlay" id="loadingOverlay">
+      <div class="loader-card" id="loaderCard">
+        <div class="spinner" aria-hidden="true"></div>
+        <strong>Cargando peajes</strong>
+        <span>Consultando datos.gov.co…</span>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<noscript>
+  <div style="position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#070d17;color:#e7eef9;font-family:system-ui;padding:24px;text-align:center">
+    Este visor necesita JavaScript habilitado para mostrar el mapa y los peajes.
+  </div>
+</noscript>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+'use strict';
+
+/* ============================================================
+   Peajes de Colombia · Visor geográfico
+   Datos: https://www.datos.gov.co/resource/68qj-5xux.json
+   ============================================================ */
+
+const API_URL = 'https://www.datos.gov.co/resource/68qj-5xux.json?$limit=5000';
+const DATASET_URL = 'https://www.datos.gov.co/Transporte/Peajes/68qj-5xux';
+
+const TERRITORIAL = {
+  '0': 'No aplica',
+  '1': 'Antioquia',
+  '2': 'Atlántico',
+  '3': 'Bolívar',
+  '4': 'Boyacá',
+  '5': 'Caldas',
+  '6': 'Caquetá',
+  '7': 'Casanare',
+  '8': 'Cauca',
+  '9': 'Cesar',
+  '10': 'Chocó',
+  '11': 'Córdoba',
+  '12': 'Cundinamarca',
+  '13': 'Guajira',
+  '14': 'Huila',
+  '15': 'Magdalena',
+  '16': 'Meta',
+  '17': 'Nariño',
+  '18': 'Norte de Santander',
+  '19': 'Putumayo',
+  '20': 'Quindío',
+  '21': 'Risaralda',
+  '22': 'Santander',
+  '23': 'Sucre',
+  '24': 'Tolima',
+  '25': 'Valle del Cauca',
+  '26': 'Ocaña',
+  '27': 'Planta Central',
+  '28': 'ANI',
+  '29': 'Por definir'
+};
+
+const ADMIN = {
+  '1': 'INVIAS',
+  '2': 'ANI',
+  '3': 'Departamento',
+  '4': 'Municipio',
+  '5': 'Distrito'
+};
+
+const ADMIN_COLORS = {
+  'INVIAS': '#22d3ee',
+  'ANI': '#fbbf24',
+  'Departamento': '#a78bfa',
+  'Municipio': '#34d399',
+  'Distrito': '#f472b6',
+  'Sin dato': '#7c8ea6'
+};
+
+const ADMIN_ORDER = ['INVIAS', 'ANI', 'Departamento', 'Municipio', 'Distrito', 'Sin dato'];
+
+const MAIN_CATS = [
+  ['I', 'categoria_i'],
+  ['II', 'categoria_ii'],
+  ['III', 'categoria_iii'],
+  ['IV', 'categoria_iv'],
+  ['V', 'categoria_v'],
+  ['VI', 'categoria_vi'],
+  ['VII', 'categoria_vii'],
+  ['VIII', 'categoria_viii'],
+  ['IX', 'categoria_ix']
+];
+
+const SPECIAL_CATS = [
+  ['E', 'categoria_e'],
+  ['EAE', 'categoria_eae'],
+  ['EC', 'categoria_ec'],
+  ['EIE', 'categoria_eie'],
+  ['IE', 'categoria_ie'],
+  ['IEE', 'categoria_iee'],
+  ['IEEE', 'categoria_ieee'],
+  ['IEX', 'categoria_iex'],
+  ['IIA', 'categoria_iia'],
+  ['IIE', 'categoria_iie'],
+  ['IIIE', 'categoria_iiie'],
+  ['IVE', 'categoria_ive'],
+  ['VE', 'categoria_ve'],
+  ['VIE', 'categoria_vie'],
+  ['VIIE', 'categoria_viie']
+];
+
+const PRICE_BINS = [
+  { label: 'Sin cat. I', color: '#7c8ea6', test: p => p <= 0 },
+  { label: '< $8.000', color: '#34d399', test: p => p > 0 && p < 8000 },
+  { label: '$8.000 – $11.999', color: '#fbbf24', test: p => p >= 8000 && p < 12000 },
+  { label: '$12.000 – $14.999', color: '#fb923c', test: p => p >= 12000 && p < 15000 },
+  { label: '≥ $15.000', color: '#ef4444', test: p => p >= 15000 }
+];
+
+const COP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+const NUM = new Intl.NumberFormat('es-CO');
+const DATEF = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+
+const ICON = {
+  x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  doc: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>',
+  nav: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 19-9-9 19-2-8-8-2z"/></svg>',
+  copy: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  phone: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2z"/></svg>',
+  car: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14"/><path d="M6 17v2M18 17v2"/><path d="M4 13l2-5h12l2 5"/><path d="M3 13h18v4H3z"/><circle cx="7.5" cy="15" r="1"/><circle cx="16.5" cy="15" r="1"/></svg>',
+  alert: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+  searchBig: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>'
+};
+
+const state = {
+  map: null,
+  cluster: null,
+  all: [],
+  visible: [],
+  byId: new Map(),
+  markers: new Map(),
+  selected: null,
+  colorBy: 'admin',
+  filters: { q: '', admin: 'all', terr: 'all', minPrice: 0, maxPrice: 0 },
+  basemap: 'dark',
+  baseOpacity: 1,
+  layers: { peajes: true, labels: true, user: false },
+  baseLayers: new Map(),
+  userLayer: null
+};
+
+const els = {
+  statTotal: document.getElementById('statTotal'),
+  statAvg: document.getElementById('statAvg'),
+  statTerr: document.getElementById('statTerr'),
+  searchInput: document.getElementById('searchInput'),
+  searchSuggest: document.getElementById('searchSuggest'),
+  adminChips: document.getElementById('adminChips'),
+  terrSelect: document.getElementById('terrSelect'),
+  priceMin: document.getElementById('priceMin'),
+  priceMax: document.getElementById('priceMax'),
+  priceFill: document.getElementById('priceFill'),
+  priceVal: document.getElementById('priceVal'),
+  priceMinVal: document.getElementById('priceMinVal'),
+  priceMaxVal: document.getElementById('priceMaxVal'),
+  list: document.getElementById('list'),
+  listCount: document.getElementById('listCount'),
+  listTotal: document.getElementById('listTotal'),
+  clearBtn: document.getElementById('clearBtn'),
+  visibleCount: document.getElementById('visibleCount'),
+  legend: document.getElementById('legend'),
+  legendBody: document.getElementById('legendBody'),
+  detail: document.getElementById('detail'),
+  detailBody: document.getElementById('detailBody'),
+  loadingOverlay: document.getElementById('loadingOverlay'),
+  loaderCard: document.getElementById('loaderCard'),
+  toast: document.getElementById('toast'),
+  footerDate: document.getElementById('footerDate'),
+  menuBtn: document.getElementById('menuBtn'),
+  drawerClose: document.getElementById('drawerClose'),
+  backdrop: document.getElementById('backdrop'),
+  fitBtn: document.getElementById('fitBtn'),
+  locateBtn: document.getElementById('locateBtn'),
+  zoomIn: document.getElementById('zoomIn'),
+  zoomOut: document.getElementById('zoomOut'),
+  basemapBtn: document.getElementById('basemapBtn'),
+  basemapPanel: document.getElementById('basemapPanel'),
+  basemapGrid: document.getElementById('basemapGrid'),
+  bmOpacity: document.getElementById('bmOpacity'),
+  bmOpacityVal: document.getElementById('bmOpacityVal'),
+  layerPeajes: document.getElementById('layerPeajes'),
+  layerPeajesCount: document.getElementById('layerPeajesCount'),
+  layerLabels: document.getElementById('layerLabels'),
+  layerUser: document.getElementById('layerUser'),
+  cntAll: document.getElementById('cntAll'),
+  cntInvias: document.getElementById('cntInvias'),
+  cntAni: document.getElementById('cntAni'),
+  cntOtros: document.getElementById('cntOtros')
+};
+
+let didFit = false;
+let lastMarkerClick = 0;
+let toastTimer = null;
+let sugMatches = [];
+let sugIndex = -1;
+
+const LOADING_HTML = '<div class="spinner" aria-hidden="true"></div><strong>Cargando peajes</strong><span>Consultando datos.gov.co…</span>';
+const SKELETONS = '<div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+
+/* ============================== Helpers ============================== */
+function esc(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+function fold(value) {
+  return String(value == null ? '' : value)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function toNum(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function money(value) {
+  return value == null ? '—' : COP.format(value);
+}
+
+function hexA(hex, alpha) {
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + alpha + ')';
+}
+
+function fmtDistance(km) {
+  if (km == null || !Number.isFinite(km)) return '—';
+  if (km < 1) return Math.round(km * 1000) + ' m';
+  return km.toFixed(km < 10 ? 1 : 0) + ' km';
+}
+
+function hasVehicleTariff(peaje) {
+  return MAIN_CATS.concat(SPECIAL_CATS).some(([, key]) => Number(peaje.tariffs[key]) > 0);
+}
+
+function haversine(a, b) {
+  const R = 6371;
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const s = Math.sin(dLat / 2) ** 2 +
+    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+
+function isMobile() {
+  return window.matchMedia('(max-width: 900px)').matches;
+}
+
+function toast(message) {
+  els.toast.textContent = message;
+  els.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.remove('show'), 3400);
+}
+
+/* ============================== Normalización ============================== */
+function normalize(record, index) {
+  // La API trae latitud/longitud erróneas en muchos registros (0,0 o valores
+  // duplicados); la geometría GeoJSON "point" sí es consistente. Se prioriza.
+  const coords = record.point && Array.isArray(record.point.coordinates) ? record.point.coordinates : null;
+  const lat = Number(coords && coords[1] != null ? coords[1] : record.latitud);
+  const lng = Number(coords && coords[0] != null ? coords[0] : record.longitud);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+  const tariffs = {};
+  MAIN_CATS.concat(SPECIAL_CATS).forEach(([, key]) => {
+    tariffs[key] = toNum(record[key]);
+  });
+  tariffs.eje_adicional = toNum(record.eje_adicional);
+  tariffs.eje_adicional_r = toNum(record.eje_adicional_r);
+  tariffs.eje_grua = toNum(record.eje_grua);
+
+  const name = String(record.nombre_peaje || 'Peaje sin nombre').trim();
+  const admin = ADMIN[String(record.administrador)] || 'Sin dato';
+  const terrRaw = record.territorial != null ? String(record.territorial) : '';
+  const terrName = TERRITORIAL[terrRaw] || 'Sin dato';
+  const price = tariffs.categoria_i || 0;
+  const ficha = typeof record.url_foto === 'string'
+    ? record.url_foto
+    : (record.url_foto && record.url_foto.url) || '';
+
+  const peaje = {
+    id: 'p' + index,
+    name,
+    ubicacion: String(record.ubicaci_n || '').trim(),
+    sector: String(record.sector || '').trim(),
+    sentido: String(record.sentido || '').trim(),
+    responsable: String(record.responsable || '').trim(),
+    pr: String(record.poste_de_referencia_pr || '').trim(),
+    dist: String(record.distancia_pr || '').trim(),
+    tel: String(record.telefono_peaje || '').trim(),
+    telGrua: String(record.telefono_gr_a || '').trim(),
+    ficha: /^https?:\/\//i.test(ficha) ? ficha : '',
+    codigo: String(record.c_digo_peaje || '').trim(),
+    tramo: String(record.c_digo_tramo || '').trim(),
+    lat,
+    lng,
+    admin,
+    terrRaw,
+    terrName,
+    tariffs,
+    price
+  };
+  peaje.blob = fold([
+    peaje.name, peaje.ubicacion, peaje.sector, peaje.sentido, peaje.responsable,
+    peaje.admin, peaje.terrName, peaje.codigo, peaje.tramo
+  ].join(' '));
+  return peaje;
+}
+
+/* ============================== Mapa ============================== */
+function pinIcon(color) {
+  return L.divIcon({
+    className: 'peaje-pin',
+    html: '<svg width="22" height="28" viewBox="0 0 24 32" aria-hidden="true">' +
+      '<path d="M12 1C5.9 1 1 5.9 1 12c0 8.4 11 19 11 19s11-10.6 11-19C23 5.9 18.1 1 12 1Z" fill="' + color + '" stroke="#08111f" stroke-width="1.5"/>' +
+      '<circle cx="12" cy="12" r="4.6" fill="#08111f"/>' +
+      '<circle cx="12" cy="12" r="1.9" fill="' + color + '"/></svg>',
+    iconSize: [22, 28],
+    iconAnchor: [11, 28],
+    tooltipAnchor: [0, -27]
+  });
+}
+
+function clusterIcon(cluster) {
+  const n = cluster.getChildCount();
+  const size = n < 10 ? 34 : n < 40 ? 42 : 50;
+  let color = '#fbbf24';
+  const children = cluster.getAllChildMarkers ? cluster.getAllChildMarkers() : [];
+
+  if (children.length) {
+    if (state.colorBy === 'price') {
+      const counts = PRICE_BINS.map(() => 0);
+      children.forEach(marker => {
+        const peaje = marker._peaje;
+        if (!peaje) return;
+        const index = PRICE_BINS.findIndex(bin => bin.test(peaje.price));
+        if (index >= 0) counts[index]++;
+      });
+      let best = 0;
+      counts.forEach((count, index) => { if (count > counts[best]) best = index; });
+      color = PRICE_BINS[best].color;
+    } else {
+      const counts = {};
+      children.forEach(marker => {
+        const peaje = marker._peaje;
+        if (!peaje) return;
+        counts[peaje.admin] = (counts[peaje.admin] || 0) + 1;
+      });
+      let best = null;
+      Object.keys(counts).forEach(name => {
+        if (!best || counts[name] > counts[best]) best = name;
+      });
+      color = best ? (ADMIN_COLORS[best] || '#fbbf24') : '#fbbf24';
+    }
+  }
+
+  return L.divIcon({
+    html: '<div class="cl" style="--s:' + size + 'px;color:' + color +
+      ';border-color:' + hexA(color, 0.55) +
+      ';background:radial-gradient(circle at 32% 28%,' + hexA(color, 0.4) + ',rgba(13,26,44,.97) 68%)' +
+      ';box-shadow:0 0 0 6px ' + hexA(color, 0.08) + ',0 10px 24px rgba(0,0,0,.45)">' +
+      '<span>' + NUM.format(n) + '</span></div>',
+    className: 'peaje-cluster',
+    iconSize: [size, size]
+  });
+}
+
+function initMap() {
+  state.map = L.map('map', {
+    zoomControl: false,
+    minZoom: 4,
+    maxZoom: 18,
+    worldCopyJump: false
+  }).setView([4.7, -74.1], 5);
+
+  L.control.scale({ position: 'bottomright', imperial: false, maxWidth: 90 }).addTo(state.map);
+
+  state.cluster = L.markerClusterGroup({
+    showCoverageOnHover: false,
+    zoomToBoundsOnClick: true,
+    spiderfyOnMaxZoom: true,
+    removeOutsideVisibleBounds: true,
+    maxClusterRadius: 48,
+    disableClusteringAtZoom: 10,
+    chunkedLoading: true,
+    iconCreateFunction: clusterIcon
+  });
+  state.map.addLayer(state.cluster);
+
+  buildBasemapControl();
+  state.baseOpacity = readStoredOpacity();
+  state.layers.labels = readStoredFlag('peajes.labels', true);
+  if (els.bmOpacity) els.bmOpacity.value = String(Math.round(state.baseOpacity * 100));
+  setBasemap(readBasemapPreference(), { silent: true });
+
+  state.map.on('click', () => {
+    if (Date.now() - lastMarkerClick > 350) closeDetail();
+  });
+  state.map.on('zoomend', () => syncActiveMarker());
+
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => state.map.invalidateSize()).observe(document.getElementById('map'));
+  }
+}
+
+/* ============================== Mapas base ============================== */
+const ESRI_ATTRIB = 'Tiles &copy; <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a> ' +
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
+
+const BASEMAPS = [
+  {
+    key: 'dark',
+    label: 'Oscuro',
+    preview: 'bm-dark',
+    referenceIndex: 1,
+    layers: () => [
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        attribution: ESRI_ATTRIB,
+        maxNativeZoom: 16,
+        maxZoom: 18
+      }),
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+        maxNativeZoom: 16,
+        maxZoom: 18,
+        opacity: 0.9
+      })
+    ]
+  },
+  {
+    key: 'light',
+    label: 'Claro',
+    preview: 'bm-light',
+    referenceIndex: 1,
+    layers: () => [
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        attribution: ESRI_ATTRIB,
+        maxNativeZoom: 16,
+        maxZoom: 18
+      }),
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+        maxNativeZoom: 16,
+        maxZoom: 18,
+        opacity: 0.9
+      })
+    ]
+  },
+  {
+    key: 'sat',
+    label: 'Satélite',
+    preview: 'bm-sat',
+    layers: () => [
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: ESRI_ATTRIB + ' · Esri, Maxar, Earthstar Geographics',
+        maxNativeZoom: 18,
+        maxZoom: 18
+      })
+    ]
+  },
+  {
+    key: 'topo',
+    label: 'Terreno',
+    preview: 'bm-topo',
+    layers: () => [
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: ESRI_ATTRIB,
+        maxNativeZoom: 18,
+        maxZoom: 18
+      })
+    ]
+  }
+];
+
+function readBasemapPreference() {
+  try {
+    const saved = localStorage.getItem('peajes.basemap');
+    if (BASEMAPS.some(item => item.key === saved)) return saved;
+  } catch (error) { /* almacenamiento no disponible */ }
+  return 'dark';
+}
+
+function saveBasemapPreference(key) {
+  try { localStorage.setItem('peajes.basemap', key); } catch (error) { /* sin persistencia */ }
+}
+
+function readStoredOpacity() {
+  try {
+    const saved = Number(localStorage.getItem('peajes.opacity'));
+    if (Number.isFinite(saved) && saved >= 10 && saved <= 100) return saved / 100;
+  } catch (error) { /* almacenamiento no disponible */ }
+  return 1;
+}
+
+function readStoredFlag(key, fallback) {
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved === '1' || saved === '0') return saved === '1';
+  } catch (error) { /* almacenamiento no disponible */ }
+  return fallback;
+}
+
+function saveStored(key, value) {
+  try { localStorage.setItem(key, String(value)); } catch (error) { /* sin persistencia */ }
+}
+
+function buildBasemapControl() {
+  if (!els.basemapGrid) return;
+  els.basemapGrid.innerHTML = BASEMAPS.map(item =>
+    '<button type="button" class="basemap-opt" data-bm="' + item.key + '" aria-pressed="false" title="' + esc(item.label) + '">' +
+      '<i class="' + item.preview + '" aria-hidden="true"></i>' +
+      '<span class="lbl">' + esc(item.label) + '</span>' +
+    '</button>'
+  ).join('');
+}
+
+function basemapGroup(key) {
+  if (!state.baseLayers.has(key)) {
+    const def = BASEMAPS.find(item => item.key === key);
+    if (!def) return null;
+    const layers = def.layers();
+    layers.forEach((layer, index) => {
+      layer._baseOpacity = typeof layer.options.opacity === 'number' ? layer.options.opacity : 1;
+      if (def.referenceIndex === index) layer._isReference = true;
+    });
+    const group = L.layerGroup(layers);
+    group._baseTiles = layers;
+    group._reference = typeof def.referenceIndex === 'number' ? layers[def.referenceIndex] : null;
+    state.baseLayers.set(key, group);
+  }
+  return state.baseLayers.get(key);
+}
+
+function applyBasemapOpacity() {
+  state.baseLayers.forEach(group => {
+    (group._baseTiles || []).forEach(layer => {
+      if (typeof layer.setOpacity !== 'function') return;
+      const base = typeof layer._baseOpacity === 'number' ? layer._baseOpacity : 1;
+      layer.setOpacity(Math.max(0, Math.min(1, base * state.baseOpacity)));
+    });
+  });
+  if (els.bmOpacityVal) {
+    const raw = Math.round(state.baseOpacity * 100);
+    els.bmOpacityVal.textContent = raw + '%';
+    if (els.bmOpacity) els.bmOpacity.style.setProperty('--p', Math.round(((raw - 10) / 90) * 100) + '%');
+  }
+}
+
+function hasReferenceLayer() {
+  const def = BASEMAPS.find(item => item.key === state.basemap);
+  return Boolean(def && typeof def.referenceIndex === 'number');
+}
+
+function applyLabelVisibility() {
+  const group = state.baseLayers.get(state.basemap);
+  const reference = group && group._reference;
+  if (!reference) return;
+  if (state.layers.labels) {
+    if (!group.hasLayer(reference)) group.addLayer(reference);
+  } else if (group.hasLayer(reference)) {
+    group.removeLayer(reference);
+  }
+}
+
+function syncLayerControls() {
+  if (els.layerPeajes) els.layerPeajes.checked = state.layers.peajes;
+  if (els.layerLabels) {
+    els.layerLabels.checked = state.layers.labels;
+    els.layerLabels.disabled = !hasReferenceLayer();
+    els.layerLabels.title = hasReferenceLayer()
+      ? 'Mostrar u ocultar los nombres del mapa base'
+      : 'Este mapa base ya incluye sus propias etiquetas';
+  }
+  if (els.layerUser) {
+    els.layerUser.checked = state.layers.user;
+    els.layerUser.disabled = !state.userLayer;
+    els.layerUser.title = state.userLayer ? 'Mostrar u ocultar tu ubicación' : 'Usa el botón de ubicación para activarla';
+  }
+  if (els.layerPeajesCount) els.layerPeajesCount.textContent = NUM.format(state.visible.length);
+}
+
+function applyLayers() {
+  if (!state.map) return;
+
+  if (state.layers.peajes) {
+    if (!state.map.hasLayer(state.cluster)) state.map.addLayer(state.cluster);
+  } else if (state.map.hasLayer(state.cluster)) {
+    state.map.removeLayer(state.cluster);
+  }
+
+  applyLabelVisibility();
+
+  if (state.userLayer) {
+    if (state.layers.user && !state.map.hasLayer(state.userLayer)) state.userLayer.addTo(state.map);
+    if (!state.layers.user && state.map.hasLayer(state.userLayer)) state.map.removeLayer(state.userLayer);
+  }
+
+  syncLayerControls();
+}
+
+function setBasemap(key, options) {
+  const opts = options || {};
+  if (!BASEMAPS.some(item => item.key === key)) return;
+
+  const previous = state.baseLayers.get(state.basemap);
+  if (previous && state.map.hasLayer(previous)) state.map.removeLayer(previous);
+
+  state.basemap = key;
+  const group = basemapGroup(key);
+  if (group && !state.map.hasLayer(group)) group.addTo(state.map);
+
+  Array.from(els.basemapGrid ? els.basemapGrid.children : []).forEach(button => {
+    const active = button.dataset.bm === key;
+    button.classList.toggle('on', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+
+  applyBasemapOpacity();
+  applyLayers();
+
+  if (!opts.silent) saveBasemapPreference(key);
+}
+
+function toggleBasemapPanel(force) {
+  if (!els.basemapPanel) return;
+  const open = typeof force === 'boolean' ? force : els.basemapPanel.hidden;
+  els.basemapPanel.hidden = !open;
+  els.basemapBtn.setAttribute('aria-expanded', String(open));
+  els.basemapBtn.classList.toggle('busy', open);
+}
+
+function colorFor(peaje) {
+  if (state.colorBy === 'price') {
+    const bin = PRICE_BINS.find(b => b.test(peaje.price));
+    return bin ? bin.color : '#7c8ea6';
+  }
+  return ADMIN_COLORS[peaje.admin] || '#7c8ea6';
+}
+
+function buildMarkers() {
+  state.all.forEach(p => {
+    const marker = L.marker([p.lat, p.lng], {
+      icon: pinIcon(colorFor(p)),
+      riseOnHover: true,
+      keyboard: false,
+      title: p.name
+    });
+    marker._peaje = p;
+    const priceTxt = p.price > 0 ? money(p.price) + ' · Cat. I' : 'No operativo';
+    marker.bindTooltip(
+      '<div class="tip-name">' + esc(p.name) + '</div>' +
+      '<div class="tip-sub">' + priceTxt + ' · ' + esc(p.terrName) + '</div>',
+      { className: 'peaje-tip', direction: 'top', offset: [0, -30], opacity: 1 }
+    );
+    marker.on('click', () => {
+      lastMarkerClick = Date.now();
+      selectPeaje(p);
+    });
+    state.markers.set(p.id, marker);
+  });
+}
+
+function fitVisible() {
+  if (!state.visible.length) {
+    toast('No hay peajes con los filtros actuales');
+    return;
+  }
+  const bounds = L.latLngBounds(state.visible.map(p => [p.lat, p.lng]));
+  const pad = isMobile() ? [30, 30] : [50, 50];
+  state.map.flyToBounds(bounds, {
+    paddingTopLeft: pad,
+    paddingBottomRight: [state.selected && !isMobile() ? 430 : pad[0], pad[1]],
+    duration: 0.8
+  });
+}
+
+/* ============================== Carga de datos ============================== */
+async function loadData() {
+  showLoading();
+  els.list.innerHTML = SKELETONS;
+  els.listCount.textContent = '0';
+  els.listTotal.textContent = '0';
+  els.visibleCount.textContent = '0';
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+
+  try {
+    const response = await fetch(API_URL, { signal: controller.signal, cache: 'no-store' });
+    if (!response.ok) throw new Error('La API respondió con estado ' + response.status);
+    const data = await response.json();
+    if (!Array.isArray(data) || !data.length) throw new Error('La API no devolvió registros');
+    clearTimeout(timer);
+    build(data);
+    hideLoading();
+  } catch (error) {
+    clearTimeout(timer);
+    showError(error);
+  }
+}
+
+function build(raw) {
+  if (state.cluster) state.cluster.clearLayers();
+  state.all = [];
+  state.visible = [];
+  state.byId.clear();
+  state.markers.clear();
+  state.selected = null;
+  closeDetail();
+
+  state.all = raw
+    .map((record, index) => normalize(record, index))
+    .filter(Boolean)
+    .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
+  state.all.forEach(p => state.byId.set(p.id, p));
+
+  const priced = state.all.filter(p => p.price > 0);
+  const avg = priced.length ? priced.reduce((sum, p) => sum + p.price, 0) / priced.length : 0;
+  els.statTotal.textContent = NUM.format(state.all.length);
+  els.statAvg.textContent = money(Math.round(avg));
+  els.statTerr.textContent = NUM.format(new Set(state.all.map(p => p.terrRaw).filter(Boolean)).size);
+  els.footerDate.textContent = DATEF.format(new Date());
+
+  const maxPrice = Math.max(1000, ...state.all.map(p => p.price));
+  const sliderMax = Math.ceil(maxPrice / 500) * 500;
+  [els.priceMin, els.priceMax].forEach(input => {
+    input.min = '0';
+    input.max = String(sliderMax);
+    input.step = '500';
+  });
+  els.priceMin.value = '0';
+  els.priceMax.value = String(sliderMax);
+  state.filters.minPrice = 0;
+  state.filters.maxPrice = sliderMax;
+  updateRangeUI();
+
+  let invias = 0;
+  let ani = 0;
+  state.all.forEach(p => {
+    if (p.admin === 'INVIAS') invias++;
+    else if (p.admin === 'ANI') ani++;
+  });
+  els.cntAll.textContent = NUM.format(state.all.length);
+  els.cntInvias.textContent = NUM.format(invias);
+  els.cntAni.textContent = NUM.format(ani);
+  els.cntOtros.textContent = NUM.format(state.all.length - invias - ani);
+
+  const terrMap = new Map();
+  state.all.forEach(p => { if (p.terrRaw) terrMap.set(p.terrRaw, p.terrName); });
+  const options = Array.from(terrMap.entries()).sort((a, b) => a[1].localeCompare(b[1], 'es'));
+  els.terrSelect.innerHTML = '<option value="all">Todas las territoriales</option>' +
+    options.map(([value, label]) => '<option value="' + esc(value) + '">' + esc(label) + '</option>').join('');
+
+  els.listTotal.textContent = NUM.format(state.all.length);
+
+  buildMarkers();
+  applyFilters();
+
+  if (!didFit) {
+    const bounds = L.latLngBounds(state.all.map(p => [p.lat, p.lng]));
+    if (bounds.isValid()) {
+      state.map.fitBounds(bounds, { padding: [36, 36] });
+      const fitZoom = state.map.getZoom();
+      if (fitZoom < 6) {
+        state.map.setZoom(6, { animate: false });
+        if (!state.map.getBounds().contains(bounds)) {
+          state.map.setZoom(fitZoom, { animate: false });
+          state.map.panInsideBounds(bounds, { padding: [8, 8] });
+        }
+      }
+    }
+    didFit = true;
+  }
+}
+
+function showLoading() {
+  els.loadingOverlay.hidden = false;
+  els.loadingOverlay.classList.remove('hide');
+  els.loaderCard.className = 'loader-card';
+  els.loaderCard.innerHTML = LOADING_HTML;
+}
+
+function hideLoading() {
+  els.loadingOverlay.classList.add('hide');
+  setTimeout(() => {
+    if (els.loadingOverlay.classList.contains('hide')) els.loadingOverlay.hidden = true;
+  }, 360);
+}
+
+function showError(error) {
+  els.loadingOverlay.hidden = false;
+  els.loadingOverlay.classList.remove('hide');
+  els.loaderCard.className = 'loader-card error';
+  els.loaderCard.innerHTML =
+    '<div class="err-ico">' + ICON.alert + '</div>' +
+    '<strong>No se pudieron cargar los peajes</strong>' +
+    '<span>Revisa tu conexión e inténtalo de nuevo.</span>' +
+    '<p class="hint">' + esc(error && error.message ? error.message : 'Error de red') + '</p>' +
+    '<button class="btn primary" id="retryBtn">Reintentar</button>';
+
+  const retry = document.getElementById('retryBtn');
+  if (retry) retry.addEventListener('click', loadData);
+
+  els.statTotal.textContent = '—';
+  els.statAvg.textContent = '—';
+  els.statTerr.textContent = '—';
+  els.listCount.textContent = '0';
+  els.listTotal.textContent = '0';
+  els.visibleCount.textContent = '0';
+  els.list.innerHTML = '<div class="empty">' + ICON.searchBig +
+    '<p>No se pudo consultar la información de peajes.</p>' +
+    '<button class="btn ghost" id="retryList">Reintentar</button></div>';
+  const retryList = document.getElementById('retryList');
+  if (retryList) retryList.addEventListener('click', loadData);
+}
+
+function updateRangeUI() {
+  const min = Number(els.priceMin.min) || 0;
+  const max = Number(els.priceMax.max) || 0;
+  const lo = Number(els.priceMin.value) || 0;
+  const hi = Number(els.priceMax.value) || 0;
+  const span = max - min;
+  const loPct = span > 0 ? Math.max(0, Math.min(100, ((lo - min) / span) * 100)) : 0;
+  const hiPct = span > 0 ? Math.max(0, Math.min(100, ((hi - min) / span) * 100)) : 100;
+
+  els.priceFill.style.left = loPct + '%';
+  els.priceFill.style.right = (100 - hiPct) + '%';
+  els.priceVal.textContent = money(lo) + ' – ' + money(hi);
+  els.priceMinVal.textContent = money(lo);
+  els.priceMaxVal.textContent = money(hi);
+
+  // Si ambos pulgares coinciden, el mínimo queda encima para poder arrastrarlo.
+  els.priceMin.style.zIndex = span > 0 && (hi - lo) <= span * 0.02 ? '6' : '3';
+  els.priceMax.style.zIndex = '4';
+}
+/* ============================== Buscador ============================== */
+function nameScore(peaje, query) {
+  const name = fold(peaje.name);
+  if (name === query) return 0;
+  if (name.startsWith(query)) return 1;
+  if (name.split(/\s+/).some(word => word.startsWith(query))) return 2;
+  if (name.includes(query)) return 3;
+  if (peaje.blob.includes(query)) return 4;
+  return -1;
+}
+
+function searchMatches(limit) {
+  const query = fold(els.searchInput.value.trim());
+  if (!query) return [];
+  const scored = [];
+  state.all.forEach(peaje => {
+    const score = nameScore(peaje, query);
+    if (score >= 0) scored.push({ peaje, score });
+  });
+  scored.sort((a, b) => a.score - b.score ||
+    a.peaje.name.localeCompare(b.peaje.name, 'es', { sensitivity: 'base' }));
+  return scored.slice(0, limit || 8).map(item => item.peaje);
+}
+
+function renderSuggestions() {
+  const value = els.searchInput.value.trim();
+  sugIndex = -1;
+  if (!value) {
+    hideSuggestions();
+    return;
+  }
+
+  sugMatches = searchMatches(8);
+  if (!sugMatches.length) {
+    els.searchSuggest.innerHTML = '<div class="sug-empty">Sin coincidencias para “' + esc(value) + '”.</div>';
+  } else {
+    els.searchSuggest.innerHTML = sugMatches.map(peaje => {
+      const price = peaje.price > 0
+        ? money(peaje.price)
+        : hasVehicleTariff(peaje) ? 'Ver tarifas' : '—';
+      const meta = [peaje.terrName, peaje.sector || peaje.ubicacion].filter(Boolean).join(' · ');
+      return '<button type="button" class="sug" role="option" aria-selected="false" data-id="' + peaje.id + '">' +
+        '<span class="dot" style="color:' + colorFor(peaje) + '"></span>' +
+        '<span class="sug-main">' +
+          '<span class="sug-name">' + esc(peaje.name) + '</span>' +
+          '<span class="sug-meta">' + esc(meta) + '</span>' +
+        '</span>' +
+        '<span class="sug-price">' + price + '</span>' +
+      '</button>';
+    }).join('');
+  }
+  els.searchSuggest.hidden = false;
+}
+
+function hideSuggestions() {
+  els.searchSuggest.hidden = true;
+  els.searchSuggest.innerHTML = '';
+  sugMatches = [];
+  sugIndex = -1;
+}
+
+function moveSuggestion(delta) {
+  if (!sugMatches.length) return;
+  sugIndex = (sugIndex + delta + sugMatches.length) % sugMatches.length;
+  Array.from(els.searchSuggest.querySelectorAll('.sug')).forEach((item, index) => {
+    const active = index === sugIndex;
+    item.classList.toggle('on', active);
+    item.setAttribute('aria-selected', String(active));
+    if (active && item.scrollIntoView) item.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+function choosePeaje(peaje) {
+  if (!peaje) return;
+  els.searchInput.value = peaje.name;
+  state.filters.q = peaje.name;
+  hideSuggestions();
+  applyFilters();
+  selectPeaje(peaje);
+  els.searchInput.blur();
+}
+
+/* ============================== Interfaz ============================== */
+function bindUI() {
+  els.searchInput.addEventListener('input', () => {
+    state.filters.q = els.searchInput.value;
+    applyFilters();
+    renderSuggestions();
+  });
+
+  els.searchInput.addEventListener('focus', () => {
+    if (els.searchInput.value.trim()) renderSuggestions();
+  });
+
+  els.searchInput.addEventListener('blur', () => {
+    setTimeout(hideSuggestions, 150);
+  });
+
+  els.searchInput.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      moveSuggestion(1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      moveSuggestion(-1);
+    } else if (event.key === 'Enter') {
+      const match = sugIndex >= 0 ? sugMatches[sugIndex] : sugMatches[0];
+      if (match) {
+        event.preventDefault();
+        choosePeaje(match);
+      }
+    } else if (event.key === 'Escape' && !els.searchSuggest.hidden) {
+      event.stopPropagation();
+      hideSuggestions();
+    }
+  });
+
+  // Evita que el input pierda el foco antes del clic en una sugerencia.
+  els.searchSuggest.addEventListener('mousedown', event => event.preventDefault());
+  els.searchSuggest.addEventListener('click', event => {
+    const button = event.target.closest('.sug');
+    if (!button) return;
+    choosePeaje(state.byId.get(button.dataset.id));
+  });
+
+  els.basemapBtn.addEventListener('click', event => {
+    event.stopPropagation();
+    toggleBasemapPanel();
+  });
+
+  els.basemapGrid.addEventListener('click', event => {
+    const button = event.target.closest('[data-bm]');
+    if (!button) return;
+    setBasemap(button.dataset.bm);
+    toggleBasemapPanel(false);
+  });
+
+  els.bmOpacity.addEventListener('input', () => {
+    const pct = Number(els.bmOpacity.value) || 100;
+    state.baseOpacity = pct / 100;
+    applyBasemapOpacity();
+    saveStored('peajes.opacity', pct);
+  });
+
+  els.layerPeajes.addEventListener('change', () => {
+    state.layers.peajes = els.layerPeajes.checked;
+    applyLayers();
+  });
+
+  els.layerLabels.addEventListener('change', () => {
+    state.layers.labels = els.layerLabels.checked;
+    applyLabelVisibility();
+    syncLayerControls();
+    saveStored('peajes.labels', els.layerLabels.checked ? '1' : '0');
+  });
+
+  els.layerUser.addEventListener('change', () => {
+    state.layers.user = els.layerUser.checked;
+    applyLayers();
+  });
+
+  document.addEventListener('click', event => {
+    if (els.basemapPanel.hidden) return;
+    if (event.target.closest('#basemapPanel') || event.target.closest('#basemapBtn')) return;
+    toggleBasemapPanel(false);
+  });
+
+  els.adminChips.addEventListener('click', event => {
+    const button = event.target.closest('.chip');
+    if (!button) return;
+    state.filters.admin = button.dataset.admin;
+    Array.from(els.adminChips.children).forEach(chip => chip.classList.toggle('on', chip === button));
+    applyFilters();
+  });
+
+  els.terrSelect.addEventListener('change', () => {
+    state.filters.terr = els.terrSelect.value;
+    applyFilters();
+  });
+
+  els.priceMin.addEventListener('input', () => {
+    if (Number(els.priceMin.value) > Number(els.priceMax.value)) {
+      els.priceMax.value = els.priceMin.value;
+    }
+    state.filters.minPrice = Number(els.priceMin.value);
+    state.filters.maxPrice = Number(els.priceMax.value);
+    updateRangeUI();
+    applyFilters();
+  });
+
+  els.priceMax.addEventListener('input', () => {
+    if (Number(els.priceMax.value) < Number(els.priceMin.value)) {
+      els.priceMin.value = els.priceMax.value;
+    }
+    state.filters.minPrice = Number(els.priceMin.value);
+    state.filters.maxPrice = Number(els.priceMax.value);
+    updateRangeUI();
+    applyFilters();
+  });
+
+  els.clearBtn.addEventListener('click', clearFilters);
+
+  els.list.addEventListener('click', event => {
+    if (event.target.closest('[data-clear]')) {
+      clearFilters();
+      return;
+    }
+    const card = event.target.closest('.card');
+    if (!card) return;
+    const peaje = state.byId.get(card.dataset.id);
+    if (peaje) selectPeaje(peaje);
+  });
+
+  els.list.addEventListener('mouseover', event => {
+    const card = event.target.closest('.card');
+    if (!card || (event.relatedTarget && card.contains(event.relatedTarget))) return;
+    setMarkerHover(card.dataset.id, true);
+  });
+
+  els.list.addEventListener('mouseout', event => {
+    const card = event.target.closest('.card');
+    if (!card) return;
+    if (event.relatedTarget && card.contains(event.relatedTarget)) return;
+    setMarkerHover(card.dataset.id, false);
+  });
+
+  els.legend.addEventListener('click', event => {
+    const button = event.target.closest('[data-mode]');
+    if (!button) return;
+    setColorMode(button.dataset.mode);
+  });
+
+  els.detailBody.addEventListener('click', event => {
+    if (event.target.closest('#closeDetailBtn')) {
+      closeDetail();
+      return;
+    }
+    const nearby = event.target.closest('[data-near]');
+    if (nearby) {
+      const target = state.byId.get(nearby.dataset.near);
+      if (target) selectPeaje(target);
+      return;
+    }
+    const copy = event.target.closest('[data-copy]');
+    if (copy) copyToClipboard(copy.dataset.copy);
+  });
+
+  els.zoomIn.addEventListener('click', () => state.map.zoomIn());
+  els.zoomOut.addEventListener('click', () => state.map.zoomOut());
+  els.fitBtn.addEventListener('click', fitVisible);
+  els.locateBtn.addEventListener('click', locateUser);
+
+  els.menuBtn.addEventListener('click', openDrawer);
+  els.drawerClose.addEventListener('click', closeDrawer);
+  els.backdrop.addEventListener('click', closeDrawer);
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      if (!els.basemapPanel.hidden) {
+        toggleBasemapPanel(false);
+        return;
+      }
+      if (!els.searchSuggest.hidden) {
+        hideSuggestions();
+        return;
+      }
+      if (state.selected) closeDetail();
+      else closeDrawer();
+      return;
+    }
+    if (event.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+      event.preventDefault();
+      els.searchInput.focus();
+    }
+  });
+}
+
+function setMarkerHover(id, on) {
+  const marker = state.markers.get(id);
+  const el = marker && marker.getElement();
+  if (el) el.classList.toggle('is-hover', on);
+}
+
+function clearFilters() {
+  state.filters.q = '';
+  state.filters.admin = 'all';
+  state.filters.terr = 'all';
+  state.filters.minPrice = Number(els.priceMin.min) || 0;
+  state.filters.maxPrice = Number(els.priceMax.max) || 0;
+  els.searchInput.value = '';
+  hideSuggestions();
+  els.terrSelect.value = 'all';
+  els.priceMin.value = els.priceMin.min;
+  els.priceMax.value = els.priceMax.max;
+  updateRangeUI();
+  Array.from(els.adminChips.children).forEach(chip => {
+    chip.classList.toggle('on', chip.dataset.admin === 'all');
+  });
+  applyFilters();
+}
+
+function hasActiveFilters() {
+  return Boolean(state.filters.q.trim()) ||
+    state.filters.admin !== 'all' ||
+    state.filters.terr !== 'all' ||
+    state.filters.minPrice > (Number(els.priceMin.min) || 0) ||
+    state.filters.maxPrice < (Number(els.priceMax.max) || 0);
+}
+
+function applyFilters() {
+  const f = state.filters;
+  const query = fold(f.q.trim());
+
+  state.visible = state.all.filter(p => {
+    if (f.admin !== 'all') {
+      if (f.admin === 'otros') {
+        if (p.admin === 'INVIAS' || p.admin === 'ANI') return false;
+      } else if (p.admin !== f.admin) {
+        return false;
+      }
+    }
+    if (f.terr !== 'all' && p.terrRaw !== f.terr) return false;
+    if (p.price < f.minPrice || p.price > f.maxPrice) return false;
+    if (query && !p.blob.includes(query)) return false;
+    return true;
+  });
+
+  // Con una búsqueda activa, los nombres que coinciden van primero.
+  if (query) {
+    state.visible.sort((a, b) =>
+      nameScore(a, query) - nameScore(b, query) ||
+      a.name.localeCompare(b.name, 'es', { sensitivity: 'base' })
+    );
+  }
+
+  if (state.cluster) {
+    state.cluster.clearLayers();
+    state.cluster.addLayers(state.visible.map(p => state.markers.get(p.id)));
+  }
+
+  renderList();
+  renderLegend();
+  updateChrome();
+
+  if (state.selected && !state.visible.some(p => p.id === state.selected.id)) {
+    closeDetail();
+  } else {
+    requestAnimationFrame(syncActiveMarker);
+  }
+}
+
+function updateChrome() {
+  const total = state.all.length;
+  els.listCount.textContent = NUM.format(state.visible.length);
+  els.listTotal.textContent = NUM.format(total);
+  els.visibleCount.textContent = NUM.format(state.visible.length);
+  els.clearBtn.hidden = !hasActiveFilters();
+  if (els.layerPeajesCount) els.layerPeajesCount.textContent = NUM.format(state.visible.length);
+}
+
+function cardHTML(p) {
+  const color = colorFor(p);
+  const meta = [p.terrName, p.sector || p.ubicacion].filter(Boolean).join(' · ');
+  const hasPrice = p.price > 0;
+  const otherTariff = !hasPrice && hasVehicleTariff(p);
+  const priceClass = hasPrice ? '' : otherTariff ? ' alt' : ' off';
+  const priceLabel = hasPrice ? money(p.price) : otherTariff ? 'Ver tarifas' : 'No operativo';
+  return '<button class="card' + (state.selected && state.selected.id === p.id ? ' on' : '') + '" data-id="' + p.id + '">' +
+    '<span class="dot" style="color:' + color + '"></span>' +
+    '<span class="card-main">' +
+      '<span class="card-name">' + esc(p.name) + '</span>' +
+      '<span class="card-meta">' + esc(meta) + '</span>' +
+    '</span>' +
+    '<span class="card-price' + priceClass + '">' + priceLabel + '</span>' +
+  '</button>';
+}
+
+function renderList() {
+  if (!state.visible.length) {
+    els.list.innerHTML = '<div class="empty">' + ICON.searchBig +
+      '<p>No hay peajes con esos filtros.</p>' +
+      '<button class="btn ghost" data-clear>Limpiar filtros</button></div>';
+    return;
+  }
+  els.list.innerHTML = state.visible.map(cardHTML).join('');
+}
+
+function markCards() {
+  Array.from(els.list.querySelectorAll('.card')).forEach(card => {
+    card.classList.toggle('on', Boolean(state.selected) && card.dataset.id === state.selected.id);
+  });
+}
+
+function renderLegend() {
+  const adminCount = {};
+  const binCount = PRICE_BINS.map(() => 0);
+  state.visible.forEach(p => {
+    adminCount[p.admin] = (adminCount[p.admin] || 0) + 1;
+    const index = PRICE_BINS.findIndex(bin => bin.test(p.price));
+    if (index >= 0) binCount[index]++;
+  });
+
+  if (state.colorBy === 'admin') {
+    els.legendBody.innerHTML = ADMIN_ORDER.map(name =>
+      '<div class="legend-row" style="color:' + ADMIN_COLORS[name] + '">' +
+        '<i></i>' + name + '<span>' + NUM.format(adminCount[name] || 0) + '</span>' +
+      '</div>'
+    ).join('');
+  } else {
+    els.legendBody.innerHTML = PRICE_BINS.map((bin, index) =>
+      '<div class="legend-row" style="color:' + bin.color + '">' +
+        '<i></i>' + bin.label + '<span>' + NUM.format(binCount[index]) + '</span>' +
+      '</div>'
+    ).join('');
+  }
+
+  Array.from(els.legend.querySelectorAll('[data-mode]')).forEach(button => {
+    button.classList.toggle('on', button.dataset.mode === state.colorBy);
+  });
+
+  const foot = els.legend.querySelector('.legend-foot');
+  if (foot) {
+    foot.textContent = state.colorBy === 'admin'
+      ? 'Color del racimo: administrador predominante.'
+      : 'Color del racimo: tarifa cat. I predominante.';
+  }
+}
+
+function setColorMode(mode) {
+  if (mode !== 'admin' && mode !== 'price') return;
+  state.colorBy = mode;
+  state.all.forEach(p => {
+    const marker = state.markers.get(p.id);
+    if (marker) marker.setIcon(pinIcon(colorFor(p)));
+  });
+  if (state.cluster && typeof state.cluster.refreshClusters === 'function') {
+    state.cluster.refreshClusters();
+  }
+  renderLegend();
+  updateChrome();
+  Array.from(els.list.querySelectorAll('.card')).forEach(card => {
+    const peaje = state.byId.get(card.dataset.id);
+    const dot = card.querySelector('.dot');
+    if (peaje && dot) dot.style.color = colorFor(peaje);
+  });
+  requestAnimationFrame(syncActiveMarker);
+}
+
+/* ============================== Selección y detalle ============================== */
+function selectPeaje(peaje, options) {
+  if (!peaje) return;
+  const opts = options || {};
+  // Si la capa de peajes está oculta, se vuelve a mostrar para ver el seleccionado.
+  if (!state.layers.peajes) {
+    state.layers.peajes = true;
+    applyLayers();
+  }
+  state.selected = peaje;
+  openDetail(peaje);
+  focusPeaje(peaje, opts.zoom || 12);
+  markCards();
+  requestAnimationFrame(syncActiveMarker);
+  if (isMobile()) closeDrawer();
+}
+
+function focusPeaje(peaje, zoom) {
+  const map = state.map;
+  const z = Math.max(map.getZoom(), zoom || 12);
+  const mobile = isMobile();
+  const size = map.getSize();
+  const offsetX = mobile ? 0 : 205;
+  const offsetY = mobile ? Math.min(Math.round(size.y * 0.28), 240) : 0;
+  const point = map.project([peaje.lat, peaje.lng], z).add([offsetX, offsetY]);
+  map.flyTo(map.unproject(point, z), z, { duration: 0.85 });
+}
+
+function syncActiveMarker() {
+  state.markers.forEach((marker, id) => {
+    const active = Boolean(state.selected) && state.selected.id === id;
+    marker.setZIndexOffset(active ? 1000 : 0);
+    const el = marker.getElement();
+    if (el) el.classList.toggle('is-active', active);
+  });
+}
+
+function closeDetail() {
+  state.selected = null;
+  els.detail.classList.remove('open');
+  els.detail.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('detail-open');
+  markCards();
+  requestAnimationFrame(syncActiveMarker);
+}
+
+function phoneRow(label, value) {
+  const raw = String(value || '').trim();
+  if (!raw || fold(raw) === 'por definir') return '';
+  const tel = raw.replace(/[^\d+]/g, '');
+  if (!tel) return '';
+  return '<a href="tel:' + esc(tel) + '">' + ICON.phone +
+    '<span>' + esc(raw) + '</span><small>' + esc(label) + '</small></a>';
+}
+
+function nearestTo(peaje, count) {
+  const pool = state.visible.length ? state.visible : state.all;
+  return pool
+    .filter(p => p.id !== peaje.id)
+    .map(p => ({ peaje: p, distance: haversine(peaje, p) }))
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, count || 3);
+}
+
+function openDetail(p) {
+  const color = ADMIN_COLORS[p.admin] || '#7c8ea6';
+  const location = [p.ubicacion, p.sector].filter(Boolean).join(' · ');
+
+  const mainCats = MAIN_CATS.map(([label, key]) => {
+    const value = p.tariffs[key];
+    const off = !value;
+    return '<div class="cat' + (off ? ' off' : '') + '">' +
+      '<em>Cat. ' + label + '</em>' +
+      '<b title="' + (off ? 'Sin tarifa' : esc(money(value))) + '">' + (off ? '—' : money(value)) + '</b>' +
+    '</div>';
+  }).join('');
+
+  const specials = SPECIAL_CATS
+    .map(([label, key]) => ({ label, value: p.tariffs[key] }))
+    .filter(item => item.value > 0);
+
+  const extras = [
+    ['Eje adicional', p.tariffs.eje_adicional],
+    ['Eje adicional R', p.tariffs.eje_adicional_r],
+    ['Eje grúa', p.tariffs.eje_grua]
+  ].filter(item => item[1] > 0);
+
+  const contacts = phoneRow('Peaje', p.tel) + phoneRow('Grúa', p.telGrua);
+  const nearby = nearestTo(p, 3);
+
+  const pr = p.pr
+    ? p.pr + (p.dist ? ' · ' + p.dist + ' m' : '')
+    : '—';
+
+  const mapsUrl = 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng;
+  const fichaBtn = p.ficha
+    ? '<a class="btn ghost" href="' + esc(p.ficha) + '" target="_blank" rel="noopener">' + ICON.doc + ' Ficha PDF</a>'
+    : '<span class="btn ghost off">' + ICON.doc + ' Sin ficha</span>';
+
+  const otherTariff = p.price <= 0 && hasVehicleTariff(p);
+  const hero = p.price > 0
+    ? '<div class="hero">' +
+        '<div><div class="k">Tarifa categoría I</div>' +
+        '<div class="v">' + money(p.price) + '</div>' +
+        '<div class="note">Vehículo liviano · COP</div></div>' +
+        '<div class="hero-ico">' + ICON.car + '</div>' +
+      '</div>'
+    : '<div class="hero off">' +
+        '<div><div class="k">Tarifa categoría I</div>' +
+        '<div class="v">' + (otherTariff ? 'Sin cat. I' : 'No operativo') + '</div>' +
+        '<div class="note">' + (otherTariff ? 'Consulta las demás categorías' : 'Sin tarifas registradas') + '</div></div>' +
+        '<div class="hero-ico">' + ICON.alert + '</div>' +
+      '</div>';
+
+  els.detailBody.innerHTML =
+    '<div class="detail-head" style="background:radial-gradient(130% 140% at 100% 0%,' + hexA(color, 0.12) + ',transparent 62%)">' +
+      '<div style="flex:1;min-width:0">' +
+        '<span class="badge" style="color:' + color + '"><span class="bdot"></span>' + esc(p.admin) + '</span>' +
+        '<h2>' + esc(p.name) + '</h2>' +
+        '<p class="sub">' + esc(location || 'Ubicación no registrada') + '</p>' +
+      '</div>' +
+      '<button class="icon-btn" id="closeDetailBtn" aria-label="Cerrar detalle">' + ICON.x + '</button>' +
+    '</div>' +
+    '<div class="detail-scroll">' +
+      hero +
+      '<div class="sec"><h3>Tarifas por categoría</h3><div class="cats">' + mainCats + '</div></div>' +
+      (specials.length
+        ? '<div class="sec"><h3>Categorías especiales</h3><div class="chips-spec">' +
+            specials.map(item => '<span class="spec">' + item.label + ' <b>' + money(item.value) + '</b></span>').join('') +
+          '</div></div>'
+        : '') +
+      (extras.length
+        ? '<div class="sec"><h3>Ejes adicionales y grúa</h3><dl class="meta">' +
+            extras.map(item => '<div><dt>' + item[0] + '</dt><dd>' + money(item[1]) + '</dd></div>').join('') +
+          '</dl></div>'
+        : '') +
+      '<div class="sec"><h3>Información</h3><dl class="meta">' +
+        '<div><dt>Territorial</dt><dd>' + esc(p.terrName) + '</dd></div>' +
+        '<div><dt>Administrador</dt><dd>' + esc(p.admin) + '</dd></div>' +
+        '<div><dt>Responsable</dt><dd>' + esc(p.responsable || 'Por definir') + '</dd></div>' +
+        '<div><dt>Sentido</dt><dd>' + esc(p.sentido || '—') + '</dd></div>' +
+        '<div><dt>PR / distancia</dt><dd>' + esc(pr) + '</dd></div>' +
+        '<div><dt>Código peaje</dt><dd>' + esc(p.codigo || '—') + '</dd></div>' +
+        '<div><dt>Tramo</dt><dd>' + esc(p.tramo || '—') + '</dd></div>' +
+        '<div class="wide"><dt>Coordenadas</dt><dd class="mono">' + p.lat.toFixed(6) + ', ' + p.lng.toFixed(6) + '</dd></div>' +
+      '</dl></div>' +
+      (contacts ? '<div class="sec"><h3>Contacto</h3><div class="contact">' + contacts + '</div></div>' : '') +
+      '<div class="actions">' +
+        '<a class="btn primary" href="' + mapsUrl + '" target="_blank" rel="noopener">' + ICON.nav + ' Cómo llegar</a>' +
+        fichaBtn +
+        '<button class="btn ghost wide" data-copy="' + p.lat + ', ' + p.lng + '">' + ICON.copy + ' Copiar coordenadas</button>' +
+      '</div>' +
+      (nearby.length
+        ? '<div class="sec"><h3>Peajes cercanos</h3><div class="near">' +
+            nearby.map(item =>
+              '<button data-near="' + item.peaje.id + '">' +
+                '<span>' + esc(item.peaje.name) + '</span>' +
+                '<small>' + fmtDistance(item.distance) + '</small>' +
+              '</button>'
+            ).join('') +
+          '</div></div>'
+        : '') +
+      '<p class="note">Fuente: <a href="' + DATASET_URL + '" target="_blank" rel="noopener">Datos Abiertos Colombia · INVIAS</a>. ' +
+      'Tarifas en pesos colombianos, sujetas a cambios.</p>' +
+    '</div>';
+
+  els.detail.classList.add('open');
+  els.detail.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('detail-open');
+  const scroller = els.detailBody.querySelector('.detail-scroll');
+  if (scroller) scroller.scrollTop = 0;
+}
+
+/* ============================== Geolocalización ============================== */
+function locateUser() {
+  if (!navigator.geolocation) {
+    toast('Tu navegador no permite geolocalización');
+    return;
+  }
+  els.locateBtn.classList.add('busy');
+  toast('Buscando tu ubicación…');
+
+  navigator.geolocation.getCurrentPosition(position => {
+    els.locateBtn.classList.remove('busy');
+    const lat = position.coords.latitude;
+    const lng = position.coords.longitude;
+    const accuracy = position.coords.accuracy || 60;
+
+    if (state.userLayer) state.map.removeLayer(state.userLayer);
+    const layer = L.layerGroup();
+    L.circle([lat, lng], {
+      radius: Math.max(accuracy, 80),
+      color: '#38bdf8', weight: 1, opacity: 0.35,
+      fillColor: '#38bdf8', fillOpacity: 0.07,
+      interactive: false
+    }).addTo(layer);
+    L.circleMarker([lat, lng], {
+      radius: 7, color: '#0b1524', weight: 3,
+      fillColor: '#38bdf8', fillOpacity: 1,
+      interactive: false
+    }).addTo(layer);
+    layer.addTo(state.map);
+    state.userLayer = layer;
+    state.layers.user = true;
+    syncLayerControls();
+
+    const pool = state.visible.length ? state.visible : state.all;
+    if (!pool.length) {
+      toast('No hay peajes visibles para comparar');
+      return;
+    }
+    let best = null;
+    pool.forEach(p => {
+      const distance = haversine({ lat, lng }, p);
+      if (!best || distance < best.distance) best = { peaje: p, distance };
+    });
+    toast('Peaje más cercano: ' + best.peaje.name + ' · ' + fmtDistance(best.distance));
+    selectPeaje(best.peaje, { zoom: 11 });
+  }, error => {
+    els.locateBtn.classList.remove('busy');
+    const messages = {
+      1: 'Permiso de ubicación denegado',
+      2: 'Ubicación no disponible',
+      3: 'Se agotó el tiempo de búsqueda'
+    };
+    toast(messages[error.code] || 'No se pudo obtener tu ubicación');
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+}
+
+/* ============================== Cajón móvil ============================== */
+function openDrawer() {
+  document.body.classList.add('drawer');
+  els.menuBtn.setAttribute('aria-expanded', 'true');
+}
+
+function closeDrawer() {
+  document.body.classList.remove('drawer');
+  els.menuBtn.setAttribute('aria-expanded', 'false');
+}
+/* ============================== Utilidades finales ============================== */
+function legacyCopy(text) {
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.top = '-1000px';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  try { document.execCommand('copy'); } catch (error) { /* sin soporte */ }
+  area.remove();
+}
+
+async function copyToClipboard(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      legacyCopy(text);
+    }
+    toast('Coordenadas copiadas: ' + text);
+  } catch (error) {
+    legacyCopy(text);
+    toast('Coordenadas: ' + text);
+  }
+}
+
+function showMapEngineError() {
+  els.loadingOverlay.hidden = false;
+  els.loadingOverlay.classList.remove('hide');
+  els.loaderCard.className = 'loader-card error';
+  els.loaderCard.innerHTML =
+    '<div class="err-ico">' + ICON.alert + '</div>' +
+    '<strong>No se pudo cargar el mapa</strong>' +
+    '<span>No fue posible cargar la librería Leaflet.</span>' +
+    '<p class="hint">Verifica tu conexión a internet y recarga la página.</p>';
+  els.list.innerHTML = '<div class="empty">' + ICON.searchBig +
+    '<p>El visor necesita conexión para cargar el mapa y los datos.</p></div>';
+}
+
+function init() {
+  if (typeof L === 'undefined') {
+    showMapEngineError();
+    return;
+  }
+  try {
+    initMap();
+    bindUI();
+    loadData();
+  } catch (error) {
+    console.error(error);
+    showMapEngineError();
+  }
+}
+
+init();
+</script>
+</body>
+</html>
